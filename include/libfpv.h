@@ -1611,6 +1611,12 @@ FPV_API fpv_result fpv_osd_render_rgba(const fpv_frame *frame, uint8_t *rgba, ui
  * 150 and saves it in settings.json; 0 goes back to the preset's. Any thread. */
 FPV_API float fpv_camera_get_fov(void);
 FPV_API fpv_result fpv_camera_set_fov(float degrees);
+/* The player's OSD look, as picked in the overlay's OSD tab and saved in
+ * settings.json (FPV_OSD_STYLE_ANALOG until changed). Hosts pass it to
+ * fpv_osd_draw_data. The setter is for a host's own hotkey or menu; it
+ * saves the choice and the overlay shows it. Any thread. */
+FPV_API fpv_osd_style fpv_osd_get_style(void);
+FPV_API void fpv_osd_set_style(fpv_osd_style style);
 
 /* ===========================================================================
  * Audio

@@ -563,6 +563,15 @@ void testRaycastGroundTwoSidedAtSpawn() {
     }
 }
 
+void testOsdStyle() {
+    fpv_osd_style before = fpv_osd_get_style();
+    fpv_osd_set_style(FPV_OSD_STYLE_HD);
+    CHECK(fpv_osd_get_style() == FPV_OSD_STYLE_HD, "set HD");
+    fpv_osd_set_style(FPV_OSD_STYLE_ANALOG);
+    CHECK(fpv_osd_get_style() == FPV_OSD_STYLE_ANALOG, "set analog");
+    fpv_osd_set_style(before);
+}
+
 void testArmDisarm() {
     Host h(fpv_coords_preset(FPV_COORDS_Y_UP_RIGHT_HANDED, 1));
     loadWorld(makeLevel(h, 100, 0));
@@ -5241,6 +5250,7 @@ int main(int argc, char **argv) {
         {"hints", testHints},
         {"replace_props", testReplaceProps},
         {"camera_fov", testCameraFov},
+        {"osd_style", testOsdStyle},
         {"chase_camera", testChaseCamera},
         {"overlay_embedded", testOverlayEmbedded},
         {"overlay_layout", testOverlayLayout},
