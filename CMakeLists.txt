@@ -193,6 +193,7 @@ set(LIBFPV_CLIENT_SOURCES
   src/client/input/web_backend.cpp
   src/client/input/vita_backend.cpp
   src/client/osd/osd.cpp
+  src/client/config/edgetx.cpp
   src/client/audio/synth.cpp
   src/client/util/platform.cpp
   ${LIBFPV_GEN_DIR}/build_info.cpp

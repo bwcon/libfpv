@@ -1,0 +1,20 @@
+semver: 2.10.5
+header: 
+   name: "Air65"
+   bitmap: ""
+   labels: "Whoops,Indoor"
+timers: 
+   0: 
+      start: 0
+      swtch: "NONE"
+flightModeData: 
+   0: 
+      name: "Acro"
+mixData: 
+   - destCh: 0
+     srcRaw: I0
+     weight: 100
+     name: ""
+moduleData: 
+   0: 
+      type: TYPE_CROSSFIRE

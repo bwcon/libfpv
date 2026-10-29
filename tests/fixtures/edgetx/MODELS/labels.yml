@@ -1,0 +1,17 @@
+Labels:
+  "Whoops":
+    selected: false
+  "Fixed wing":
+    selected: true
+Sort: 0
+Models:
+  model1.yml:
+    hash: "abc"
+    name: "Air65"
+    labels: "Whoops,Indoor"
+    lastopen: 0
+  model10.yml:
+    hash: "def"
+    name: "Wing"
+    labels: "Fixed wing"
+    lastopen: 0

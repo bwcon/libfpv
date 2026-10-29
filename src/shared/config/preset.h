@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later OR MIT
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,10 @@ struct DronePreset {
     std::string fileName;   // without extension
     std::string description;
     PhysicsParams physics;  // the flight model's physical parameters
+    // Organisation of the model list, like EdgeTX's labels: one category and
+    // free-form tags ("category" and "tags" in the quad JSON, both optional).
+    std::string category;
+    std::vector<std::string> tags;
     // runtime noise inputs from the preset
     float gyroBaseNoiseAmp = 0, gyrobaseNoiseFreq = 0;
     float frameHarmonic1Amp = 0, frameHarmonic1Freq = 0;
@@ -126,6 +131,28 @@ bool ensureCameraClearance(DronePreset &p);
 // the sibling folders. Errors are reported per file in `errors`.
 std::vector<DronePreset> loadPresetDirectory(const std::string &dir, std::vector<std::string> &errors);
 DronePreset loadPresetFile(const std::string &quadJsonPath);  // throws std::runtime_error
+
+// The overlay's order: by display name, ignoring case.
+void sortPresets(std::vector<DronePreset> &presets);
+
+// "a, b,,c " -> {"a", "b", "c"}
+std::vector<std::string> splitTags(const std::string &csv);
+
+// Writes the category and tags into <dir>/quad/<fileName>.json, keeping its
+// other fields. Empty values remove the keys.
+bool savePresetLabels(const std::string &dir, const std::string &fileName, const std::string &category,
+                      const std::vector<std::string> &tags, std::string &error);
+
+// A new model named `name`: a copy of <dir>/quad/<base>.json and its
+// Betaflight tune, with the given labels. Returns its file name, or "" with
+// `error`.
+std::string clonePreset(const std::string &dir, const std::string &base, const std::string &name,
+                        const std::string &category, const std::vector<std::string> &tags,
+                        const std::string &description, std::string &error);
+
+// A shipped quad JSON about to replace `existing`, with the labels the
+// player gave `existing` (unchanged when it had none).
+std::string keepPresetLabels(const std::filesystem::path &existing, const std::string &shipped);
 
 // The Freestyler 5" (the default preset), used when no preset files are found.
 DronePreset builtinDefaultPreset();

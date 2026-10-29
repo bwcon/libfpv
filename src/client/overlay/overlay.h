@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "config/edgetx.h"
 #include "libfpv.h"
 #include "osd/draw_buffer.h"
 #include "overlay/collision_view.h"
@@ -67,6 +68,8 @@ private:
     void pilotSection();
     void tabRadio();
     void tabDrone();
+    void droneLabels(const std::vector<std::string> &categories);
+    void edgeTxImport();
     void tabRates();
     void tabTuning();
     void tabOsd();
@@ -145,6 +148,18 @@ private:
     std::string m_osdSelected = "osd_vbat_pos";  // the OSD element setting being placed
     std::string m_osdFilter;
     bool m_cameraAnglePending = false;  // the uptilt changed in flight
+    // Drone tab: the list filter ("" all, "c:<category>", "t:<tag>", "-" no
+    // category) and the label fields of the selected model
+    std::string m_modelFilter;
+    std::string m_labelsFor;
+    char m_category[64] = "", m_tags[256] = "";
+    struct EdgeTxState {
+        char path[512] = "";
+        std::vector<EdgeTxModel> models;
+        std::vector<bool> pick;
+        std::vector<std::string> base;  // the file name of the model each one copies
+        std::string message;
+    } m_etx;
     int m_rateAxis = 0;
     bool m_rebindingToggle = false;
     std::string m_rebindingControl;  // the game control whose key is being changed

@@ -320,6 +320,13 @@ static const std::vector<ShippedFile> &shippedPresets() {
     return files;
 }
 
+// A shipped file's content; a quad keeps the category and tags the player
+// gave it.
+static std::string shippedContent(const ShippedFile &f, const fs::path &dest) {
+    if (f.path.rfind("quad/", 0) == 0 && dest.extension() == ".json") return keepPresetLabels(dest, f.data);
+    return f.data;
+}
+
 // Rewrites the shipped files a quad is made of (its JSON, Betaflight tune and
 // components) from libfpv's copies. Returns false for a
 // player's own quad, which libfpv has no copy of.
@@ -336,7 +343,7 @@ static bool restoreShippedPreset(const std::string &fileName) {
         fs::path p = root / pathFromUtf8(f.path);
         std::error_code ec;
         fs::create_directories(p.parent_path(), ec);
-        if (!writeFileAtomic(p, f.data)) FPV_LOGW("cannot restore %s", pathToUtf8(p).c_str());
+        if (!writeFileAtomic(p, shippedContent(f, p))) FPV_LOGW("cannot restore %s", pathToUtf8(p).c_str());
     };
     const ShippedFile *quad = find("quad/" + fileName + ".json");
     if (!quad) return false;
@@ -361,8 +368,7 @@ static bool restoreShippedPreset(const std::string &fileName) {
     return true;
 }
 
-// Re-reads the preset folder, keeping `fileName` selected if it still exists.
-static void reloadPresets(const std::string &fileName) {
+void reloadPresets(const std::string &fileName) {
     Lib &L = lib();
     std::vector<std::string> errors;
     std::vector<DronePreset> presets = loadPresetDirectory(L.presetDir, errors);
@@ -467,7 +473,7 @@ static bool materializePresets(std::string &error, bool force) {
         fs::path p = root / pathFromUtf8(f.path);
         if (!upgrade && fs::exists(p, ec)) continue;
         fs::create_directories(p.parent_path(), ec);
-        if (!writeFileAtomic(p, f.data)) {
+        if (!writeFileAtomic(p, shippedContent(f, p))) {
             error = "cannot write " + pathToUtf8(p);
             return false;
         }

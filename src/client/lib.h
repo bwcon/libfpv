@@ -326,6 +326,9 @@ bool osdNtscLines();
 // camera's signal at (its display aspect), 4:3 on digital links.
 float osdAspect();
 fpv_result selectPreset(const std::string &nameOrFile, bool applyToFlight);
+// Re-reads the preset folder, keeping `fileName` selected if it still exists.
+void reloadPresets(const std::string &fileName);
+std::string eepromPathFor(const DronePreset &p);
 // Erases the current quad's Betaflight EEPROM and restores its shipped preset
 // files, so it flies on libfpv's own configuration again. Disarm first.
 fpv_result resetCurrentPreset();

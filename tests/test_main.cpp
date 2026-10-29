@@ -2043,6 +2043,13 @@ void testMotorBurnout() {
 void testPresets() {
     uint32_t n = fpv_preset_count();
     CHECK(n >= 5, "built-in presets found: %u", n);
+    auto low = [](std::string s) {
+        for (char &c : s) c = (char)tolower((unsigned char)c);
+        return s;
+    };
+    for (uint32_t i = 1; i < n; i++)
+        CHECK(low(fpv_preset_name(i - 1)) <= low(fpv_preset_name(i)), "listed by name: \"%s\" before \"%s\"",
+              fpv_preset_name(i - 1), fpv_preset_name(i));
     for (uint32_t i = 0; i < n; i++) {
         const char *name = fpv_preset_name(i);
         CHECK(name && name[0], "preset %u has a name", i);

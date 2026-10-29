@@ -13,6 +13,7 @@
 #include <set>
 #include <system_error>
 
+#include "config/preset.h"
 #include "imgui.h"
 #include "imgui_internal.h"  // checkLayout's windows; touchScroll (Vita)
 #include "lib.h"
@@ -1244,8 +1245,49 @@ void Overlay::tabDrone() {
     // a new quad is a new battery and props: a repair, with cheats off only between flights
     bool quadLocked = cheatsLocked() && L.droneExists;
     ImGui::BeginDisabled(quadLocked);
+    // the list filter, EdgeTX style: every category and tag in use
+    std::vector<std::string> cats, tags;
+    bool uncategorised = false;
+    for (const DronePreset &p : L.presets) {
+        if (p.category.empty()) uncategorised = true;
+        else if (std::find(cats.begin(), cats.end(), p.category) == cats.end()) cats.push_back(p.category);
+        for (auto &t : p.tags)
+            if (std::find(tags.begin(), tags.end(), t) == tags.end()) tags.push_back(t);
+    }
+    std::sort(cats.begin(), cats.end());
+    std::sort(tags.begin(), tags.end());
+    const std::string &f = m_modelFilter;
+    if ((f.rfind("c:", 0) == 0 && std::find(cats.begin(), cats.end(), f.substr(2)) == cats.end()) ||
+        (f.rfind("t:", 0) == 0 && std::find(tags.begin(), tags.end(), f.substr(2)) == tags.end()))
+        m_modelFilter.clear();  // its last model lost that label
+    auto filterName = [](const std::string &f) {
+        if (f.empty()) return std::string("All models");
+        if (f == "-") return std::string("No category");
+        return (f[0] == 't' ? "#" : "") + f.substr(2);
+    };
+    if (!cats.empty() || !tags.empty()) {
+        std::vector<std::string> opts{""};
+        for (auto &c : cats) opts.push_back("c:" + c);
+        if (uncategorised && !cats.empty()) opts.push_back("-");
+        for (auto &t : tags) opts.push_back("t:" + t);
+        int cur = (int)(std::find(opts.begin(), opts.end(), m_modelFilter) - opts.begin());
+        int pick = ui::comboPick("Show", (int)opts.size(), cur < (int)opts.size() ? cur : 0);
+        if (pick >= 0) m_modelFilter = opts[pick];
+        if (ui::beginCombo("Show", filterName(m_modelFilter).c_str())) {
+            for (auto &o : opts)
+                if (ui::selectable(filterName(o).c_str(), o == m_modelFilter)) m_modelFilter = o;
+            ImGui::EndCombo();
+        }
+    }
+    auto shown = [&](const DronePreset &p) {
+        if (f.empty()) return true;
+        if (f == "-") return p.category.empty();
+        if (f[0] == 'c') return p.category == f.substr(2);
+        return std::find(p.tags.begin(), p.tags.end(), f.substr(2)) != p.tags.end();
+    };
     for (size_t i = 0; i < L.presets.size(); i++) {
         const DronePreset &p = L.presets[i];
+        if (!shown(p)) continue;
         ImGui::PushID((int)i);
         bool sel = (int)i == L.presetIndex;
         if (ui::radioButton(p.name.c_str(), sel) && !sel) {
@@ -1255,6 +1297,12 @@ void Overlay::tabDrone() {
                 selectPreset(p.fileName, true);
                 m_status = "Switched to " + p.name;
             }
+        }
+        std::string labels = p.category;
+        for (auto &t : p.tags) labels += (labels.empty() ? "#" : "  #") + t;
+        if (!labels.empty()) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", labels.c_str());
         }
         ImGui::PopID();
     }
@@ -1300,6 +1348,8 @@ void Overlay::tabDrone() {
         applySimOptions();
         saveSettings();
     }
+    sectionTitle("Category and tags");
+    droneLabels(cats);
 
     // the RC link (D36), on by default
     sectionTitle("RC link");
@@ -1398,6 +1448,156 @@ void Overlay::tabDrone() {
             "the shipped drone presets, radio setups, camera, sound, controls and the selected drone. Drone files "
             "you added yourself are kept. This cannot be undone.",
             &resetEverything, "Everything reset to libfpv's defaults.");
+#if !defined(__EMSCRIPTEN__)
+    // last: making models reloads the list, `p` above refers into it
+    sectionTitle("Import from EdgeTX");
+    edgeTxImport();
+#endif
+}
+
+static std::string trimmed(const std::string &s) {
+    size_t a = s.find_first_not_of(" \t\""), b = s.find_last_not_of(" \t\"");
+    return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+
+void Overlay::droneLabels(const std::vector<std::string> &categories) {
+    Lib &L = lib();
+    DronePreset &p = L.presets[std::clamp(L.presetIndex, 0, (int)L.presets.size() - 1)];
+    if (m_labelsFor != p.fileName) {  // another model was selected
+        m_labelsFor = p.fileName;
+        std::string t;
+        for (auto &tag : p.tags) t += (t.empty() ? "" : ", ") + tag;
+        snprintf(m_category, sizeof m_category, "%s", p.category.c_str());
+        snprintf(m_tags, sizeof m_tags, "%s", t.c_str());
+    }
+    ui::fitLabel("Category");
+    ImGui::InputTextWithHint("Category", "e.g. Whoops", m_category, sizeof m_category);
+    if (!categories.empty()) {  // the categories in use, one click away
+        int cur = (int)(std::find(categories.begin(), categories.end(), std::string(m_category)) - categories.begin());
+        int pick = ui::comboPick("Use category", (int)categories.size(), cur < (int)categories.size() ? cur : -1);
+        if (pick >= 0) snprintf(m_category, sizeof m_category, "%s", categories[pick].c_str());
+        if (ui::beginCombo("Use category", m_category)) {
+            for (auto &c : categories)
+                if (ui::selectable(c.c_str(), c == m_category)) snprintf(m_category, sizeof m_category, "%s", c.c_str());
+            ImGui::EndCombo();
+        }
+    }
+    ui::fitLabel("Tags");
+    ImGui::InputTextWithHint("Tags", "comma separated: stock, tuned", m_tags, sizeof m_tags);
+    std::string category = trimmed(m_category);
+    std::vector<std::string> tags = splitTags(m_tags);
+    ImGui::BeginDisabled(category == p.category && tags == p.tags);
+    if (ImGui::Button("Save category and tags")) {
+        std::string err;
+        if (savePresetLabels(L.presetDir, p.fileName, category, tags, err)) {
+            p.category = category;
+            p.tags = tags;
+            m_status = "Saved the category and tags of " + p.name;
+        } else {
+            m_status = "Not saved: " + err;
+        }
+    }
+    ImGui::EndDisabled();
+}
+
+void Overlay::edgeTxImport() {
+    Lib &L = lib();
+    bool armed = L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED);
+    EdgeTxState &e = m_etx;
+    ImGui::TextWrapped("Make libfpv models of your radio's models: give an EdgeTX Companion backup (.etx) or a copy "
+                       "of the radio's SD card. EdgeTX has no physical parameters, so each new model is a copy of "
+                       "one of these drones, with its Betaflight tune. The first EdgeTX label becomes the category, "
+                       "the others tags.");
+    ui::fitLabel("Backup");
+    bool enter = ImGui::InputTextWithHint("Backup", "D:\\Radio\\backup.etx or the SD card folder", e.path,
+                                          sizeof e.path, ImGuiInputTextFlags_EnterReturnsTrue);
+    if (ImGui::Button("Read") || enter) {
+        std::string err;
+        e.models = readEdgeTxBackup(trimmed(e.path), err);
+        e.pick.assign(e.models.size(), true);
+        e.base.assign(e.models.size(), currentPreset().fileName);
+        e.message = e.models.empty() ? err : std::to_string(e.models.size()) + " EdgeTX models found.";
+    }
+    auto nameOf = [&](const std::string &fileName) {
+        for (auto &p : L.presets)
+            if (p.fileName == fileName) return p.name;
+        return fileName;
+    };
+    auto exists = [&](const std::string &name) {
+        for (auto &p : L.presets)
+            if (trimmed(p.name) == trimmed(name)) return true;
+        return false;
+    };
+    if (!e.models.empty() && ImGui::BeginTable("etx", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
+        int picked = 0;
+        ImGui::TableSetupColumn("Make", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("EdgeTX model");
+        ImGui::TableSetupColumn("Labels");
+        ImGui::TableSetupColumn("Copy of");
+        ImGui::TableHeadersRow();
+        for (size_t i = 0; i < e.models.size(); i++) {
+            const EdgeTxModel &m = e.models[i];
+            ImGui::PushID((int)i);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            if (exists(m.name)) {  // made before, or a drone of that name
+                e.pick[i] = false;
+                ImGui::TextDisabled("have it");
+            } else {
+                bool b = e.pick[i];
+                if (ui::checkbox("##pick", &b)) e.pick[i] = b;
+                picked += b;
+            }
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(m.name.c_str());
+            ImGui::TableNextColumn();
+            std::string labels;
+            for (auto &l : m.labels) labels += (labels.empty() ? "" : ", ") + l;
+            ImGui::TextUnformatted(labels.c_str());
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            int cur = 0;
+            for (size_t k = 0; k < L.presets.size(); k++)
+                if (L.presets[k].fileName == e.base[i]) cur = (int)k;
+            int pick = ui::comboPick("##base", (int)L.presets.size(), cur);
+            if (pick >= 0) e.base[i] = L.presets[pick].fileName;
+            if (ui::beginCombo("##base", nameOf(e.base[i]).c_str())) {
+                for (auto &p : L.presets)
+                    if (ui::selectable(p.name.c_str(), p.fileName == e.base[i])) e.base[i] = p.fileName;
+                ImGui::EndCombo();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+        ImGui::BeginDisabled(picked == 0);
+        std::string make = "Make " + std::to_string(picked) + (picked == 1 ? " model" : " models");
+        if (ImGui::Button(make.c_str())) {
+            if (armed) {
+                e.message = "Disarm before adding models.";
+            } else {
+                std::string errors;
+                int made = 0;
+                for (size_t i = 0; i < e.models.size(); i++) {
+                    if (!e.pick[i]) continue;
+                    const EdgeTxModel &m = e.models[i];
+                    std::string category = m.labels.empty() ? "" : m.labels[0], err;
+                    std::vector<std::string> tags;
+                    if (m.labels.size() > 1) tags.assign(m.labels.begin() + 1, m.labels.end());
+                    std::string description =
+                        "From the EdgeTX model \"" + m.name + "\" (" + m.file + "), a copy of " + nameOf(e.base[i]) + ".";
+                    if (clonePreset(L.presetDir, e.base[i], trimmed(m.name), category, tags, description, err).empty())
+                        errors += "\n" + m.name + ": " + err;
+                    else
+                        made++;
+                }
+                reloadPresets(currentPreset().fileName);
+                m_labelsFor.clear();
+                e.message = "Made " + std::to_string(made) + (made == 1 ? " model." : " models.") + errors;
+            }
+        }
+        ImGui::EndDisabled();
+    }
+    if (!e.message.empty()) ImGui::TextWrapped("%s", e.message.c_str());
 }
 
 void Overlay::tabRates() {

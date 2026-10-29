@@ -60,3 +60,17 @@ add_test(NAME fpv_log_tests COMMAND fpv_log_tests)
 # server's headers (docs/DECISIONS.md, D37).
 add_test(NAME license_boundary
   COMMAND ${CMAKE_COMMAND} -DSRC=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/tools/check-boundary.cmake)
+
+# The model list: sorting, categories and tags, the EdgeTX backup reader.
+add_executable(fpv_model_tests test_models.cpp ${PROJECT_SOURCE_DIR}/src/shared/config/preset.cpp
+  ${PROJECT_SOURCE_DIR}/src/client/config/edgetx.cpp ${PROJECT_SOURCE_DIR}/src/shared/util/fs.cpp
+  ${PROJECT_SOURCE_DIR}/src/shared/util/log.cpp ${PROJECT_SOURCE_DIR}/src/shared/video/video_link.cpp)
+target_include_directories(fpv_model_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/client ${PROJECT_SOURCE_DIR}/src/shared
+  ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/third_party)
+target_compile_features(fpv_model_tests PRIVATE cxx_std_17)
+target_compile_definitions(fpv_model_tests PRIVATE LIBFPV_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets"
+  LIBFPV_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+if(EMSCRIPTEN)
+  target_link_options(fpv_model_tests PRIVATE -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1)
+endif()
+add_test(NAME fpv_model_tests COMMAND fpv_model_tests)

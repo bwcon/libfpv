@@ -94,6 +94,11 @@ DronePreset loadPresetFile(const std::string &quadJsonPath) {
     p.fileName = qp.stem().string();
     p.description = str(q, "description");
     PhysicsParams &s = p.physics;
+    p.category = str(q, "category");
+    if (q.contains("tags") && q["tags"].is_array()) {
+        for (auto &t : q["tags"])
+            if (t.is_string() && !t.get<std::string>().empty()) p.tags.push_back(t.get<std::string>());
+    }
 
     // --- frame ---------------------------------------------------------
     s.frameDragArea = vec3f(q, "frameDragArea", {0.008f, 0.0077f, 0.008f});
@@ -307,6 +312,7 @@ std::vector<DronePreset> loadPresetDirectory(const std::string &dir, std::vector
             errors.push_back(e.what());
         }
     }
+    sortPresets(out);
     return out;
 }
 
@@ -332,6 +338,99 @@ bool presetOsdWide(const DronePreset &p) {
     // as osdAspect(): the aspect the goggles or DVR show the signal at
     float a = p.camera.displayAspect > 0.5f ? p.camera.displayAspect : p.camera.aspect;
     return a > 1.4f;
+}
+
+static std::string lower(std::string s) {
+    for (char &c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+void sortPresets(std::vector<DronePreset> &presets) {
+    std::stable_sort(presets.begin(), presets.end(), [](const DronePreset &a, const DronePreset &b) {
+        std::string la = lower(a.name), lb = lower(b.name);
+        return la != lb ? la < lb : a.fileName < b.fileName;
+    });
+}
+
+std::vector<std::string> splitTags(const std::string &csv) {
+    std::vector<std::string> out;
+    std::stringstream ss(csv);
+    std::string t;
+    while (std::getline(ss, t, ',')) {
+        size_t a = t.find_first_not_of(" \t"), b = t.find_last_not_of(" \t");
+        if (a == std::string::npos) continue;
+        t = t.substr(a, b - a + 1);
+        if (std::find(out.begin(), out.end(), t) == out.end()) out.push_back(t);
+    }
+    return out;
+}
+
+static void setLabels(json &q, const std::string &category, const std::vector<std::string> &tags) {
+    if (category.empty()) q.erase("category");
+    else q["category"] = category;
+    if (tags.empty()) q.erase("tags");
+    else q["tags"] = tags;
+}
+
+bool savePresetLabels(const std::string &dir, const std::string &fileName, const std::string &category,
+                      const std::vector<std::string> &tags, std::string &error) {
+    fs::path qp = pathFromUtf8(dir) / "quad" / pathFromUtf8(fileName + ".json");
+    try {
+        json q = readJson(qp);
+        setLabels(q, category, tags);
+        if (writeFileAtomic(qp, q.dump(4))) return true;
+        error = "cannot write " + pathToUtf8(qp);
+    } catch (const std::exception &e) {
+        error = e.what();
+    }
+    return false;
+}
+
+std::string clonePreset(const std::string &dir, const std::string &base, const std::string &name,
+                        const std::string &category, const std::vector<std::string> &tags,
+                        const std::string &description, std::string &error) {
+    fs::path quad = pathFromUtf8(dir) / "quad";
+    // the file name: the display name in lower case, other characters as '-'
+    std::string stem;
+    for (char c : lower(name)) {
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) stem += c;
+        else if (!stem.empty() && stem.back() != '-') stem += '-';
+    }
+    while (!stem.empty() && stem.back() == '-') stem.pop_back();
+    if (stem.empty()) stem = "model";
+    std::string fileName = stem;
+    std::error_code ec;
+    for (int n = 2; fs::exists(quad / (fileName + ".json"), ec); n++) fileName = stem + "-" + std::to_string(n);
+    try {
+        json q = readJson(quad / pathFromUtf8(base + ".json"));
+        q["name"] = name;
+        q["fileName"] = fileName;
+        q.erase("buildIn");  // a player's model: never rewritten by libfpv
+        if (!description.empty()) q["description"] = description;
+        setLabels(q, category, tags);
+        if (!writeFileAtomic(quad / (fileName + ".json"), q.dump(4))) {
+            error = "cannot write " + pathToUtf8(quad / (fileName + ".json"));
+            return "";
+        }
+    } catch (const std::exception &e) {
+        error = e.what();
+        return "";
+    }
+    std::string diff;
+    if (readTextFile(quad / pathFromUtf8(base + ".diff.txt"), diff)) writeFileAtomic(quad / (fileName + ".diff.txt"), diff);
+    return fileName;
+}
+
+std::string keepPresetLabels(const fs::path &existing, const std::string &shipped) {
+    std::string old;
+    if (!readTextFile(existing, old)) return shipped;
+    json o = json::parse(old, nullptr, false, true), q = json::parse(shipped, nullptr, false, true);
+    if (!o.is_object() || !q.is_object() || (!o.contains("category") && !o.contains("tags"))) return shipped;
+    for (const char *k : {"category", "tags"}) {
+        if (o.contains(k)) q[k] = o[k];
+        else q.erase(k);
+    }
+    return q.dump(4);
 }
 
 DronePreset builtinDefaultPreset() {

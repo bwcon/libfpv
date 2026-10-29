@@ -1725,6 +1725,43 @@ character again there whenever it stood still (as first advised) fought the
 game: its own idle moves broke the pose, and the game had to suppress them.
 In the pilot view the character is the game's, as if there were no drone,
 and the radio in the player's hands is enough.
+### D53. Model list: sorted, categories and tags, EdgeTX import
+
+The Drone tab lists the quads by display name, ignoring case
+(`sortPresets`, in `loadPresetDirectory`, so `fpv_preset_name(i)` has the
+same order). A quad JSON can have two optional fields, after EdgeTX's
+labels:
+
+    "category": "Whoops",
+    "tags": ["racing", "tuned"]
+
+The tab filters the list by one category, by one tag or by "No category",
+and edits both fields of the selected quad. libfpv rewrites a shipped quad
+on an upgrade or a reset, but it keeps these two fields (`keepPresetLabels`).
+
+The EdgeTX import reads an EdgeTX Companion backup (`.etx`, a zip) or a copy
+of the radio's SD card. Each `MODELS/modelN.yml` has `header: name` and
+`header: labels` (comma-separated; EdgeTX writes a comma in a label as `/c`
+and a slash as `//`). `MODELS/labels.yml` caches the same values per model.
+The values come from EdgeTX `radio/src/storage/modelslist.cpp`. libfpv does
+not read `RADIO/radio.yml`, because the model files hold the labels. The reader handles only the YAML subset that
+EdgeTX writes. The zip reader uses stb_image's inflate, which libfpv
+already contains for the OSD fonts. It does not support ZIP64 or encryption.
+
+The EdgeTX file has no physical parameters. So each imported model is a
+copy (`clonePreset`) of a quad that the player selects, with that quad's
+`.diff.txt` tune. The first EdgeTX label becomes the category, and the other
+labels become tags. Other data that could map later:
+
+- Flight mode names (`flightModeData`) and the AUX channel mixes
+  (`mixData`, the switch on each channel). These could set Betaflight's
+  `aux` modes, but only if the radio mapping knows which game axis or
+  button carries each channel.
+- Rates and expo (`expoData`). These are radio-side curves on top of
+  Betaflight's rates. Applying them twice would change the feel, so they
+  would go to the input mapping, not to Betaflight.
+- The model image (`header: bitmap`) and the timers. These have no
+  equivalent in libfpv.
 
 ### D34. The video feed: a link budget, line-by-line fading, the goggles' raster
 

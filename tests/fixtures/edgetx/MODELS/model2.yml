@@ -1,0 +1,8 @@
+semver: 2.10.5
+header: 
+   name: "Samurai \"5\""
+   bitmap: ""
+   labels: "Freestyle/c 5 inch,racing,a//b"
+expoData: 
+   - srcRaw: I0
+     weight: 100

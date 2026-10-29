@@ -1,0 +1,5 @@
+semver: 2.10.5
+board: tx16s
+currModelFilename: "model2.yml"
+manuallyEdited: 0
+beepMode: 0
