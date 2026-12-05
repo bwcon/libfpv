@@ -997,6 +997,7 @@ FPV_API fpv_result fpv_drone_create(const fpv_drone_desc *descIn, fpv_drone **ou
     syncBetaflightCameraAngle();  // the spawn may have switched to another quad's EEPROM
     notePlaced(pos, rot);
     L.droneExists = true;
+    L.respawnModePrev = true;  // USER1 already on at the spawn: no request
     L.pilotPos = pilot;
     L.spawnPos = pos;
     L.spawnRot = rot;

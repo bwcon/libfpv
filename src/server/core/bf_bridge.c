@@ -353,6 +353,11 @@ int bfb_beeper_switch(void)
     return IS_RC_MODE_ACTIVE(BOXBEEPERON) ? 1 : 0;
 }
 
+int bfb_respawn_mode(void)
+{
+    return IS_RC_MODE_ACTIVE(BOXUSER1) ? 1 : 0;
+}
+
 void bfb_battery_reset(void)
 {
     batteryInit();

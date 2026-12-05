@@ -460,6 +460,9 @@ such limit.
   sticks spun the motors of a disarmed quad, and forward, because the
   simulator reverses them only while armed (D21). The tilt at the start
   of a flip is now captured again on every arming in turtle mode.
+* `0031-sitl-user-modes.patch`: the simulator build lists USER1 to USER4
+  in the Modes tab. A simulator has no PINIO pins, so these modes were
+  never active (D52). Upstream as betaflight/betaflight#16024.
 
 ### D7. One EEPROM per quad preset
 
@@ -2655,6 +2658,20 @@ Upgrades are now an ordered list and the file holds the last one applied
 (`turtle-2`, then `air-osd-3`), so an EEPROM already upgraded for turtle
 gets only the new switches, and turtle is never re-added after the player
 removed it. A `diff all` import may now move modes to AUX2..AUX6.
+
+### D52. Respawn switch (Betaflight's USER1 mode)
+
+Real pilots set every switch in the Modes tab. Betaflight's USER1 to
+USER4 modes drive PINIO pins on a real flight controller. A simulator
+has none, so Betaflight hid them (patch `0029` shows them). New models
+name USER1 RESPAWN (`box_user_1_name`). The pilot gives it a switch and a
+range in the Modes tab, as for any mode.
+
+USER1 going from off to on sets `FPV_DRONE_RESPAWN_REQUEST` on one frame.
+libfpv never respawns on its own (D24): the game runs its own reset. A
+new or reset drone ignores USER1 until it goes off, so a switch left on
+does not respawn again and again. A game that wants its own respawn
+control can still use `fpv_controls_set`.
 
 ### D26. Keyboard hover throttle
 

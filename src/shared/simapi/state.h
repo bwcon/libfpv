@@ -41,6 +41,7 @@ struct FlightSnapshot {
     bool armed = false, failsafe = false, beeper = false, onGround = false, crashed = false;
     bool beeperSwitch = false;  // the beeper sounds for the pilot's switch (through the motors)
     bool modeAngle = false, modeHorizon = false, turtle = false, osdDisabled = false;
+    bool respawnMode = false;  // Betaflight's USER1 (RESPAWN) mode
     uint32_t armingDisableFlags = 0;
     float altitude = -1;
     Vec3 wind;  // the air's velocity at the drone

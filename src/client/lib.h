@@ -146,6 +146,7 @@ struct Lib {
     Quat spawnRot;
     Vec3 pilotPos;  // where the pilot stands (spawn, fpv_drone_set_pilot_position)
     bool droneExists = false;
+    bool respawnModePrev = true;  // Betaflight's USER1 (RESPAWN) mode at the last frame
 
     // the host's raycast: one of the two (hostRay calls whichever is set)
     fpv_raycast_fn raycast = nullptr;

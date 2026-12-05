@@ -543,7 +543,12 @@ enum fpv_drone_flags {
      * frame.los_camera (the pilot's head, facing the drone) in the FPV and
      * chase views; in the LOS and pilot views its camera is already there.
      * See docs/INTEGRATION.md#audio. */
-    FPV_DRONE_HEARD_FROM_PILOT = 1u << 12
+    FPV_DRONE_HEARD_FROM_PILOT = 1u << 12,
+    /* Betaflight's USER1 mode went on (new models name it RESPAWN in the
+     * Configurator's Modes tab): set on exactly one frame per flip. The game
+     * runs its own reset, for example fpv_drone_repair, then fpv_drone_reset
+     * at its launch spot. A new drone ignores USER1 until it goes off. */
+    FPV_DRONE_RESPAWN_REQUEST = 1u << 13
 #if defined(LIBFPV_KAMIKAZE)
     ,
     /* Kamikaze builds: the warhead exploded. The drone is destroyed (frozen
