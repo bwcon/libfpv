@@ -235,6 +235,14 @@ FPV_API fpv_result fpv_camera_set_fov(float degrees) {
     return FPV_OK;
 }
 
+// The frame carries Betaflight's HD canvas (53 x 20), from a host built with
+// these fields (struct_size)
+static bool osdCanvas(const fpv_frame *f) {
+    return f->struct_size >= offsetof(fpv_frame, osd_canvas) + sizeof(f->osd_canvas) &&
+           f->osd_canvas_cols > FPV_OSD_COLS && f->osd_canvas_cols <= FPV_OSD_MAX_COLS && f->osd_canvas_rows > 0 &&
+           f->osd_canvas_rows <= FPV_OSD_MAX_ROWS;
+}
+
 FPV_API const fpv_draw_data *fpv_osd_draw_data(const fpv_frame *frame, float width, float height,
                                               fpv_osd_style style) {
     Lib &L = lib();
@@ -243,6 +251,9 @@ FPV_API const fpv_draw_data *fpv_osd_draw_data(const fpv_frame *frame, float wid
         setError(FPV_ERROR_INVALID_ARGUMENT, "frame and a positive size are required");
         return nullptr;
     }
+    if (osdCanvas(frame))
+        return osdRenderer().drawData(frame->osd_canvas, width, height, style, (int)frame->osd_canvas_rows, false,
+                                      osdAspect(), (int)frame->osd_canvas_cols);
     return osdRenderer().drawData(frame->osd, width, height, style,
                                   style == FPV_OSD_STYLE_HD ? FPV_OSD_ROWS : osdVisibleRows(), osdNtscLines(),
                                   osdAspect());
@@ -255,6 +266,11 @@ FPV_API fpv_result fpv_osd_render_rgba(const fpv_frame *frame, uint8_t *rgba, ui
     if (!frame || !rgba || !width || !height) return setError(FPV_ERROR_INVALID_ARGUMENT, "frame, buffer and size required");
     if (stride == 0) stride = width * 4;
     if (stride < width * 4) return setError(FPV_ERROR_INVALID_ARGUMENT, "stride smaller than width * 4");
+    if (osdCanvas(frame)) {
+        osdRenderer().rasterize(frame->osd_canvas, rgba, width, height, stride, style, (int)frame->osd_canvas_rows,
+                                false, osdAspect(), (int)frame->osd_canvas_cols);
+        return FPV_OK;
+    }
     osdRenderer().rasterize(frame->osd, rgba, width, height, stride, style,
                             style == FPV_OSD_STYLE_HD ? FPV_OSD_ROWS : osdVisibleRows(), osdNtscLines(), osdAspect());
     return FPV_OK;

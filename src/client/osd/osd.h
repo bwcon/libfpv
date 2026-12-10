@@ -31,12 +31,15 @@ public:
     // gets the same thousands of quads back. (On the PS Vita one quad per
     // glyph, sampling its whole cell of the atlas: the font pixel runs are
     // more than the console has to draw.)
+    // cols: the grid's columns, FPV_OSD_COLS or Betaflight's HD canvas
+    // (FPV_OSD_MAX_COLS x FPV_OSD_MAX_ROWS), which fills a 16:9 picture
     const fpv_draw_data *drawData(const uint8_t *osd, float width, float height, int style, int rows = FPV_OSD_ROWS,
-                                  bool ntscLines = false, float aspect = kAnalogAspect) {
-        return drawData(osd, width, height, style, rows, ntscLines, aspect, false);
+                                  bool ntscLines = false, float aspect = kAnalogAspect, int cols = FPV_OSD_COLS) {
+        return drawData(osd, width, height, style, rows, ntscLines, aspect, false, cols);
     }
     void rasterize(const uint8_t *osd, uint8_t *rgba, uint32_t width, uint32_t height, uint32_t stride, int style,
-                   int rows = FPV_OSD_ROWS, bool ntscLines = false, float aspect = kAnalogAspect);
+                   int rows = FPV_OSD_ROWS, bool ntscLines = false, float aspect = kAnalogAspect,
+                   int cols = FPV_OSD_COLS);
 
     // Viewport of the OSD grid inside a width x height target: 16:9 for HD,
     // else `aspect`.
@@ -46,15 +49,15 @@ public:
 private:
     // runs: the font pixel runs whatever the platform (rasterize reads them)
     const fpv_draw_data *drawData(const uint8_t *osd, float width, float height, int style, int rows, bool ntscLines,
-                                  float aspect, bool runs);
+                                  float aspect, bool runs, int cols);
 
     bool m_ok = false;
     std::vector<uint8_t> m_atlas;  // RGBA
     DrawBuffer m_buffer;
     struct Key {
-        uint8_t osd[FPV_OSD_ROWS * FPV_OSD_COLS];
+        uint8_t osd[FPV_OSD_MAX_ROWS * FPV_OSD_MAX_COLS];
         float width, height, aspect;
-        int style, rows;
+        int style, rows, cols;
         bool ntscLines, glyphs;
     } m_key{};
     const fpv_draw_data *m_data = nullptr;  // m_buffer holds it, built for m_key, while non-null

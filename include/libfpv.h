@@ -762,10 +762,11 @@ typedef struct fpv_frame {
 
     /* Betaflight's OSD canvas, as on a real quad: 53 x 20 (vcd_video_system
      * HD) when the quad preset's video system is digital, else 30 x 16. osd_canvas holds osd_canvas_rows rows
-     * of osd_canvas_cols characters, row major. `osd` above keeps the top-left
-     * 30 x 16 of it. libfpv draws only that part (fpv_osd_draw_data); a host
-     * that shows the HD canvas draws osd_canvas itself. 0 rows from a libfpv
-     * older than these fields (check struct_size). */
+     * of osd_canvas_cols characters, row major. fpv_osd_draw_data and
+     * fpv_osd_render_rgba draw the whole canvas, the HD one over a 16:9
+     * picture. `osd` above keeps its top-left 30 x 16 for hosts that read
+     * the characters themselves. 0 rows from a libfpv older than these
+     * fields (check struct_size). */
     uint32_t osd_canvas_rows;
     uint32_t osd_canvas_cols;
     uint8_t osd_canvas[FPV_OSD_MAX_ROWS * FPV_OSD_MAX_COLS];

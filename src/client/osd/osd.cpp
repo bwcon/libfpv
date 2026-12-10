@@ -113,8 +113,13 @@ void OsdRenderer::viewport(float width, float height, int style, float aspect, f
 static bool blank(uint8_t c) { return c == 0 || c == ' '; }
 
 const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, float height, int style, int rows,
-                                           bool ntscLines, float aspect, bool runs) {
-    rows = std::clamp(rows, 1, FPV_OSD_ROWS);
+                                           bool ntscLines, float aspect, bool runs, int cols) {
+    // Betaflight's HD canvas (53 x 20) is laid out as HD goggles show it,
+    // over a 16:9 picture; the analog grid is 30 x 16 (13 rows on NTSC)
+    const bool canvas = cols > FPV_OSD_COLS;
+    cols = canvas ? std::min(cols, FPV_OSD_MAX_COLS) : FPV_OSD_COLS;
+    rows = std::clamp(rows, 1, canvas ? FPV_OSD_MAX_ROWS : FPV_OSD_ROWS);
+    const size_t cells = (size_t)rows * cols;
 #if defined(__vita__)
     const bool glyphs = !runs;
 #else
@@ -122,13 +127,13 @@ const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, floa
     (void)runs;
 #endif
     if (m_data && m_key.width == width && m_key.height == height && m_key.aspect == aspect &&
-        m_key.style == style && m_key.rows == rows && m_key.ntscLines == ntscLines && m_key.glyphs == glyphs &&
-        std::memcmp(m_key.osd, osd, sizeof(m_key.osd)) == 0)
+        m_key.style == style && m_key.rows == rows && m_key.cols == cols && m_key.ntscLines == ntscLines &&
+        m_key.glyphs == glyphs && std::memcmp(m_key.osd, osd, cells) == 0)
         return m_data;
     m_data = nullptr;
     m_buffer.clear();
     float vx, vy, vw, vh;
-    viewport(width, height, style, aspect, vx, vy, vw, vh);
+    viewport(width, height, canvas ? FPV_OSD_STYLE_HD : style, aspect, vx, vy, vw, vh);
     // Analog: the OSD chip's own grid as the analog renderers draw it, cells
     // of 24 of the line's 720 samples by 18 field lines, column 0 nine
     // samples in (column 29 is cut at the right edge); NTSC's 13 rows start
@@ -136,11 +141,11 @@ const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, floa
     // rows on NTSC's 240 lines fit 0.95 of the picture around its centre. HD
     // uses a margin and bigger cells the way HD goggles render the same 30x16
     // Betaflight canvas.
-    const bool hd = style == FPV_OSD_STYLE_HD, ntsc = rows < FPV_OSD_ROWS;
+    const bool hd = style == FPV_OSD_STYLE_HD || canvas, ntsc = !canvas && rows < FPV_OSD_ROWS;
     const bool fitted = !hd && !ntsc && ntscLines;
     float marginX = hd ? vw * 0.06f : fitted ? vw * 0.025f : vw * (9.0f / 720.0f);
     float marginY = hd ? vh * 0.04f : fitted ? vh * 0.025f : ntsc ? vh * (-2.0f / 240.0f) : 0.0f;
-    float cw = hd || fitted ? (vw - 2 * marginX) / FPV_OSD_COLS : vw * (24.0f / 720.0f);
+    float cw = hd || fitted ? (vw - 2 * marginX) / cols : vw * (24.0f / 720.0f);
     float ch = hd || fitted ? (vh - 2 * marginY) / rows : ntsc ? vh * (18.0f / 240.0f) : vh / FPV_OSD_ROWS;
     DrawListStorage &l = m_buffer.newList();
     int font = style == FPV_OSD_STYLE_HD ? 1 : 0;
@@ -152,8 +157,8 @@ const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, floa
     const float fw = cw / kGlyphW, fh = ch / kGlyphH;
     const uint32_t white = 0xFFFFFFFFu;
     for (int r = 0; r < rows; r++) {
-        for (int c = 0; c < FPV_OSD_COLS; c++) {
-            uint8_t g = osd[r * FPV_OSD_COLS + c];
+        for (int c = 0; c < cols; c++) {
+            uint8_t g = osd[r * cols + c];
             if (blank(g)) continue;
             float x0 = vx + marginX + c * cw, y0 = vy + marginY + r * ch;
             float x1 = vx + marginX + (c + 1) * cw, y1 = vy + marginY + (r + 1) * ch;
@@ -209,12 +214,13 @@ const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, floa
         l.commands.push_back(cmd);
     }
     const fpv_draw_data *dd = m_buffer.finish(width, height);
-    std::memcpy(m_key.osd, osd, sizeof(m_key.osd));
+    std::memcpy(m_key.osd, osd, cells);
     m_key.width = width;
     m_key.height = height;
     m_key.aspect = aspect;
     m_key.style = style;
     m_key.rows = rows;
+    m_key.cols = cols;
     m_key.ntscLines = ntscLines;
     m_key.glyphs = glyphs;
     m_data = dd;
@@ -222,9 +228,9 @@ const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, floa
 }
 
 void OsdRenderer::rasterize(const uint8_t *osd, uint8_t *rgba, uint32_t width, uint32_t height, uint32_t stride,
-                            int style, int rows, bool ntscLines, float aspect) {
+                            int style, int rows, bool ntscLines, float aspect, int cols) {
     for (uint32_t y = 0; y < height; y++) std::memset(rgba + (size_t)y * stride, 0, (size_t)width * 4);
-    const fpv_draw_data *dd = drawData(osd, (float)width, (float)height, style, rows, ntscLines, aspect, true);
+    const fpv_draw_data *dd = drawData(osd, (float)width, (float)height, style, rows, ntscLines, aspect, true, cols);
     if (!dd->list_count) return;
     const fpv_draw_list &l = dd->lists[0];
     // every run of font pixels is an axis-aligned quad (4 vertices) of one
