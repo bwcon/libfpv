@@ -1653,6 +1653,16 @@ FPV_API fpv_result fpv_camera_set_fov(float degrees);
 FPV_API fpv_osd_style fpv_osd_get_style(void);
 FPV_API void fpv_osd_set_style(fpv_osd_style style);
 
+/* The colour of the overlay's default LED strip (F8 > LEDs: set up on first
+ * use when no LED is configured, and by its "Default layout" button), as a
+ * Betaflight palette index: 1 white, 2 red, 3 orange, 4 yellow (the default),
+ * 5 lime green, 6 green, 7 mint green, 8 cyan, 9 light blue, 10 blue,
+ * 11 dark violet, 12 magenta, 13 deep pink. Other values restore yellow.
+ * LED settings live in each drone's Betaflight EEPROM, which every game on
+ * the same data dir shares: the default only reaches drones with no LEDs
+ * configured yet. Any thread. */
+FPV_API void fpv_led_set_default_color(int betaflight_palette_index);
+
 /* OSD fonts: a folder in <data_dir>/fonts holding the files that go on the
  * goggles' SD card, unchanged: DJI O3 sheets (*_SD.png, *_HD.png, *_O3.png)
  * or WTFOS msp-osd fonts (font_bf.bin, font_bf_hd.bin), or a Betaflight

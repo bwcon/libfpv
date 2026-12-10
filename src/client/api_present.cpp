@@ -286,6 +286,12 @@ FPV_API fpv_result fpv_osd_render_rgba(const fpv_frame *frame, uint8_t *rgba, ui
     return FPV_OK;
 }
 
+FPV_API void fpv_led_set_default_color(int index) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    L.ledDefaultColor = index >= 1 && index <= 13 ? index : 4;
+}
+
 FPV_API fpv_result fpv_osd_set_font(const char *name) {
     Lib &L = lib();
     std::lock_guard<std::recursive_mutex> lock(L.mutex);

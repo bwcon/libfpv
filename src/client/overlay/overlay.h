@@ -73,10 +73,14 @@ private:
     void tabRates();
     void tabTuning();
     void tabOsd();
+    void osdFontPicker();
+    void tabLeds();
+    void readLeds();
     void tabImport();
     void tabCamera();
     void tabControls();
     void tabConfigurator();
+    void blackboxSection();
     void configuratorConnection();
     void tabConfiguratorLan(const fpv_configurator_info &info, const ConfiguratorLan &lan);
     void tabAbout();
@@ -148,6 +152,15 @@ private:
     std::string m_osdSelected = "osd_vbat_pos";  // the OSD element setting being placed
     std::string m_osdFilter;
     bool m_cameraAnglePending = false;  // the uptilt changed in flight
+    // LEDs tab: Betaflight's LED_STRIP as its CLI reports it, read once a
+    // second; top is every even LED, bottom every odd one (-1: mixed)
+    struct LedState {
+        double readAt = -1;
+        bool on = false, autoApplied = false, same = true, sameRead = false;
+        int top = -1, bottom = -1;
+        std::vector<std::string> leds;  // each configured LED's "x,y:dirs:functions"
+        std::string error;
+    } m_led;
     // Drone tab: the list filter ("" all, "c:<category>", "t:<tag>", "-" no
     // category) and the label fields of the selected model
     std::string m_modelFilter;

@@ -10,7 +10,9 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <cstdlib>
 #include <set>
+#include <sstream>
 #include <system_error>
 
 #include "config/preset.h"
@@ -224,6 +226,7 @@ void sectionTitle(const char *t) {
 
 Overlay::Overlay() {
     m_bf.watch("rates_type");
+    m_bf.watch("blackbox_device");
     m_bf.watch("_rc_rate");
     m_bf.watch("_srate");
     m_bf.watch("_expo");
@@ -1723,6 +1726,33 @@ void Overlay::tabTuning() {
     ImGui::TextDisabled("Full PID and filter control: Betaflight Configurator (see its tab).");
 }
 
+// The font folders in <data_dir>/fonts (fpv_osd_set_font): goggle fonts
+// (DJI O3 PNG, WTFOS .bin) or a Betaflight .mcm, as they go on an SD card.
+void Overlay::osdFontPicker() {
+    namespace fs = std::filesystem;
+    Lib &L = lib();
+    const fs::path root = pathFromUtf8(L.dataDir) / "fonts";
+    std::vector<std::string> names{""};
+    std::error_code ec;
+    for (auto &e : fs::directory_iterator(root, ec))
+        if (e.is_directory(ec)) names.push_back(pathToUtf8(e.path().filename()));
+    std::sort(names.begin() + 1, names.end());
+    auto label = [](const std::string &n) { return n.empty() ? std::string("Built-in") : n; };
+    int cur = (int)(std::find(names.begin(), names.end(), L.settings.osdFont) - names.begin());
+    auto choose = [&](const std::string &n) {
+        if (fpv_osd_set_font(n.c_str()) != FPV_OK) m_status = std::string("Font: ") + fpv_last_error();
+    };
+    int pick = ui::comboPick("Font", (int)names.size(), cur < (int)names.size() ? cur : 0);
+    if (pick >= 0) choose(names[pick]);
+    if (ui::beginCombo("Font", label(L.settings.osdFont).c_str())) {
+        for (auto &n : names)
+            if (ui::selectable(label(n).c_str(), n == L.settings.osdFont)) choose(n);
+        ImGui::EndCombo();
+    }
+    ImGui::TextDisabled("Put a font folder from your goggles' SD card (DJI O3 PNG sheets, WTFOS font_bf.bin) "
+                        "or a folder with a Betaflight .mcm in %s.", pathToUtf8(root).c_str());
+}
+
 void Overlay::tabOsd() {
     Lib &L = lib();
     m_bf.refresh(wallSeconds());
@@ -1734,6 +1764,7 @@ void Overlay::tabOsd() {
         L.settings.osdStyle = style;
         saveSettings();
     }
+    osdFontPicker();
     // Every element this Betaflight build has: the osd_*_pos settings its
     // CLI reports (the cache watches "osd_"), named and grouped by
     // osd_element_names.h; unknown ones fall back to "Other".
@@ -1943,6 +1974,139 @@ void Overlay::tabImport() {
     }
 }
 
+// --- LEDs: Betaflight's LED_STRIP, through its CLI ---------------------------------
+
+namespace {
+
+// Betaflight's colour palette (colorId_e in io/ledstrip.h); 0 is black (off).
+const char *const kLedColors[] = {"black",      "white", "red",         "orange",     "yellow",
+                                  "lime green", "green", "mint green",  "cyan",       "light blue",
+                                  "blue",       "dark violet", "magenta", "deep pink"};
+constexpr int kLedColorCount = (int)(sizeof(kLedColors) / sizeof(kLedColors[0]));
+
+// The strip hosts map back to arms (see fpv_frame.led_grid): two LEDs per
+// arm, top (even) then bottom (odd), arms front-left, front-right,
+// rear-right, rear-left. Function C: one fixed colour.
+std::string defaultLedLayout(int top, int bottom) {
+    static const char *const arms[] = {"0,0", "15,0", "15,15", "0,15"};
+    std::string s;
+    for (int i = 0; i < 8; i++)
+        s += "led " + std::to_string(i) + " " + arms[i / 2] + (i % 2 ? ":D:C:" : ":U:C:") +
+             std::to_string(i % 2 ? bottom : top) + "\n";
+    return s;
+}
+
+const char *ledColorName(int c) { return c >= 0 && c < kLedColorCount ? kLedColors[c] : "mixed"; }
+
+}  // namespace
+
+// The feature and the configured LEDs, from `feature` and `led`.
+void Overlay::readLeds() {
+    char *out = nullptr;
+    fpv_result r = fpv_cli_exec("feature\nled\n", &out);
+    std::string text = out ? out : "";
+    fpv_free(out);
+    m_led.readAt = wallSeconds();
+    if (r != FPV_OK) {
+        m_led.error = fpv_last_error();
+        return;
+    }
+    m_led.error.clear();
+    m_led.on = false;
+    m_led.leds.clear();
+    m_led.top = m_led.bottom = -1;
+    std::istringstream lines(text);
+    bool mixed[2] = {false, false};
+    for (std::string line; std::getline(lines, line);) {
+        if (line.rfind("Enabled:", 0) == 0) m_led.on = (line + " ").find(" LED_STRIP ") != std::string::npos;
+        int i;
+        char cfg[32];
+        // Betaflight keeps the configured LEDs first; all zero ends the strip
+        if (std::sscanf(line.c_str(), "led %d %31s", &i, cfg) != 2 || i != (int)m_led.leds.size() ||
+            std::strcmp(cfg, "0,0::C:0") == 0)
+            continue;
+        std::string c = cfg;
+        size_t colon = c.rfind(':');
+        if (colon == std::string::npos) continue;
+        int color = std::atoi(c.c_str() + colon + 1);
+        int &group = i % 2 ? m_led.bottom : m_led.top;
+        mixed[i % 2] |= i >= 2 && color != group;
+        group = color;
+        m_led.leds.push_back(c.substr(0, colon));
+    }
+    if (mixed[0]) m_led.top = -1;
+    if (mixed[1]) m_led.bottom = -1;
+    if (m_led.leds.size() < 2) m_led.bottom = m_led.top;  // one LED: no bottom group
+    // "Same for both" starts as Betaflight has it, and turns off when they differ
+    if (!m_led.sameRead || m_led.top != m_led.bottom) m_led.same = m_led.top == m_led.bottom;
+    m_led.sameRead = true;
+}
+
+void Overlay::tabLeds() {
+    Lib &L = lib();
+    if (wallSeconds() - m_led.readAt > 1.0) readLeds();
+    auto run = [&](const std::string &script) {
+        char *out = nullptr;
+        if (fpv_cli_exec(script.c_str(), &out) != FPV_OK) m_led.error = fpv_last_error();
+        fpv_free(out);
+        readLeds();
+    };
+    // a new pilot gets the default strip, in the game's colour and on
+    if (m_led.error.empty() && m_led.leds.empty() && !m_led.autoApplied) {
+        m_led.autoApplied = true;
+        run(defaultLedLayout(L.ledDefaultColor, L.ledDefaultColor) + "feature LED_STRIP\nsave\n");
+    }
+    const bool armed = L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED);
+    bool on = m_led.on;
+    ImGui::BeginDisabled(armed);
+    if (ui::checkbox("LEDs on", &on)) run(on ? "feature LED_STRIP\nsave\n" : "feature -LED_STRIP\nsave\n");
+    ImGui::EndDisabled();
+    if (armed) ImGui::TextDisabled("Disarm to turn them on or off: Betaflight restarts.");
+    // one list per group (parity: -1 every LED, 0 top, 1 bottom)
+    auto colorList = [&](const char *label, int color, int parity) {
+        if (m_led.leds.empty()) color = L.ledDefaultColor;
+        auto apply = [&](int c) {
+            if (m_led.leds.empty()) return;
+            std::string s;
+            for (size_t i = 0; i < m_led.leds.size(); i++)
+                if (parity < 0 || (int)(i % 2) == parity)
+                    s += "led " + std::to_string(i) + " " + m_led.leds[i] + ":" + std::to_string(c) + "\n";
+            run(s + "save noreboot\n");  // the led command shows the colour at once
+        };
+        int pick = ui::comboPick(label, kLedColorCount - 1, color >= 1 && color < kLedColorCount ? color - 1 : -1);
+        if (pick >= 0) apply(pick + 1);
+        if (!ui::beginCombo(label, ledColorName(color))) return;
+        for (int c = 1; c < kLedColorCount; c++)
+            if (ui::selectable(kLedColors[c], c == color)) apply(c);
+        ImGui::EndCombo();
+    };
+    ui::checkbox("Same for both", &m_led.same);
+    if (m_led.same) {
+        colorList("Colour", m_led.top == m_led.bottom ? m_led.top : -1, -1);
+    } else {
+        colorList("Top", m_led.top, 0);
+        colorList("Bottom", m_led.bottom, 1);
+    }
+    if (ImGui::Button("Default layout")) {
+        int top = m_led.top > 0 ? m_led.top : L.ledDefaultColor;
+        int bottom = m_led.bottom > 0 ? m_led.bottom : L.ledDefaultColor;
+        std::string s = defaultLedLayout(top, m_led.same ? top : bottom);
+        for (size_t i = 8; i < m_led.leds.size(); i++) s += "led " + std::to_string(i) + " 0,0::C:0\n";  // longer strip
+        run(s + "save noreboot\n");
+    }
+    ImGui::TextDisabled("8 LEDs, two per arm (top and bottom)");
+    if (m_led.top == m_led.bottom)
+        ImGui::Text("%d LEDs configured, %s, colour %s", (int)m_led.leds.size(), m_led.on ? "on" : "off",
+                    ledColorName(m_led.top));
+    else
+        ImGui::Text("%d LEDs configured, %s, top %s, bottom %s", (int)m_led.leds.size(), m_led.on ? "on" : "off",
+                    ledColorName(m_led.top), ledColorName(m_led.bottom));
+    if (!m_led.error.empty()) ImGui::TextColored(ImVec4(1, 0.5f, 0.3f, 1), "%s", m_led.error.c_str());
+    ImGui::TextWrapped("For a custom layout, functions or overlays, use the LED Strip tab in Betaflight "
+                       "Configurator. Top is every even LED (0, 2, 4...), bottom every odd one; with \"Same for "
+                       "both\" a colour sets every LED.");
+}
+
 void Overlay::tabCamera() {
     Lib &L = lib();
     const DronePreset &p = currentPreset();
@@ -2134,6 +2298,41 @@ void Overlay::tabConfigurator() {
         saveSettings();
     }
     ImGui::TextDisabled("Betaflight's logo for its first 4 seconds, as a real quad shows at power-up.");
+    blackboxSection();
+}
+
+// Betaflight's blackbox_device: VIRTUAL writes a LOGnnnnn.BFL per arm to
+// <data_dir>/blackbox (the server keeps the newest 20), NONE logs nothing.
+void Overlay::blackboxSection() {
+    namespace fs = std::filesystem;
+    Lib &L = lib();
+    sectionTitle("Blackbox");
+    m_bf.refresh(wallSeconds());
+    const bool armed = L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED);
+    bool on = m_bf.str("blackbox_device", "NONE") == "VIRTUAL";
+    ImGui::BeginDisabled(armed || m_bf.busy());
+    if (ui::checkbox("Blackbox logging", &on)) {
+        // Betaflight sets its blackbox device up at boot
+        m_bf.set("blackbox_device", on ? "VIRTUAL" : "NONE", true);
+        L.server->reboot();
+    }
+    ImGui::EndDisabled();
+    if (armed) ImGui::TextDisabled("Disarm to change it: Betaflight restarts.");
+    const fs::path dir = pathFromUtf8(L.dataDir) / "blackbox";
+    int count = 0;
+    uintmax_t bytes = 0;
+    std::error_code ec;
+    for (auto &e : fs::directory_iterator(dir, ec)) {
+        std::string n = pathToUtf8(e.path().filename());
+        if (n.size() == 12 && n.rfind("LOG", 0) == 0 && n.compare(8, 4, ".BFL") == 0) {
+            count++;
+            bytes += e.file_size(ec);
+        }
+    }
+    ImGui::Text("%d logs, %.1f MB, in %s", count, bytes / 1048576.0, pathToUtf8(dir).c_str());
+    if (ImGui::SmallButton("Copy folder path")) ImGui::SetClipboardText(pathToUtf8(dir).c_str());
+    ImGui::TextDisabled("Each arm writes a log, opened by the disarm. A new log deletes all but the newest 20. "
+                        "Open them in Betaflight Blackbox Explorer.");
 }
 
 void Overlay::configuratorConnection() {
@@ -3052,6 +3251,7 @@ void Overlay::buildUi() {
                                      {"Rates", &Overlay::tabRates},
                                      {"Tuning", &Overlay::tabTuning},
                                      {"OSD", &Overlay::tabOsd},
+                                     {"LEDs", &Overlay::tabLeds},
                                      {"Import & CLI", &Overlay::tabImport},
                                      {"Camera & sound", &Overlay::tabCamera},
                                      {"Controls", &Overlay::tabControls},

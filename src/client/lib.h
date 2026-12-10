@@ -100,6 +100,9 @@ struct Lib {
     bool everInitialized = false;
     fpv_global_config config{};
     std::string dataDir, presetDir, eepromDir;
+    // the LEDs tab's default strip colour, a Betaflight palette index
+    // (fpv_led_set_default_color; 4 yellow)
+    int ledDefaultColor = 4;
     std::string hostName, hostBuild, hostUrl;  // fpv_global_config.host_*, About tab
     CoordConverter conv;
 
