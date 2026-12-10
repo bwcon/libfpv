@@ -1166,6 +1166,22 @@ void testEepromUpgrade() {
     CHECK(features.find("GPS") != std::string::npos, "GPS feature restored: %s", features.c_str());
 }
 
+// The drone's all-up weight follows its preset: a whoop tens of grams, a 5"
+// around half a kilo; no drone, no weight.
+void testDroneMass() {
+    CHECK(fpv_drone_mass(nullptr) == 0.0f, "no drone: 0");
+    struct Case { const char *preset; float lo, hi; } cases[] = {{"betafpv-air65-ii", 0.015f, 0.05f},
+                                                             {"freestyler-5", 0.4f, 0.7f}};
+    for (const Case &c : cases) {
+        Session s;
+        float p[3] = {0, 0, 0};
+        s.spawn(p, c.preset);
+        float m = fpv_drone_mass(s.drone);
+        CHECK(m >= c.lo && m <= c.hi, "%s: %.3f kg, want %.3f..%.3f", c.preset, m, c.lo, c.hi);
+        s.destroy();
+    }
+}
+
 // The game's default diff goes on top of a new EEPROM, keeping the preset's
 // own tune; existing EEPROMs are left alone.
 void testDefaultDiff() {
@@ -5642,6 +5658,7 @@ int main(int argc, char **argv) {
         {"chase_camera", testChaseCamera},
         {"overlay_embedded", testOverlayEmbedded},
         {"overlay_layout", testOverlayLayout},
+        {"drone_mass", testDroneMass},
         {"raycast_ground_at_spawn", testRaycastGroundAtSpawn},
         {"raycast_ground_after_recreate", testRaycastGroundAfterRecreate},
         {"raycast_ground_held_by_reset", testRaycastGroundHeldByReset},

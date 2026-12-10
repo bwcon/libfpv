@@ -416,6 +416,10 @@ FPV_API fpv_result fpv_drone_set_pilot_position(fpv_drone *drone, const float po
 FPV_API fpv_result fpv_drone_replace_props(fpv_drone *drone);
 /* Switches the physical preset (frame, motors, props, battery, camera). */
 FPV_API fpv_result fpv_drone_set_preset(fpv_drone *drone, const char *preset);
+/* The drone's all-up weight in kg (its preset's frame, motors, props and
+ * battery; no cargo): for a game's own effects of a hit, such as how hard it
+ * strikes a person. 0 with no drone. */
+FPV_API float fpv_drone_mass(fpv_drone *drone);
 
 /* Changes the drone's velocity at once, host units / s: a launch pad, a
  * bouncy surface, a blast of air the game simulates itself. `replace`

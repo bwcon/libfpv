@@ -1076,6 +1076,13 @@ FPV_API fpv_result fpv_drone_repair(fpv_drone *d) {
     return FPV_OK;
 }
 
+FPV_API float fpv_drone_mass(fpv_drone *d) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    if (!d || d != &L.drone || !L.droneExists || L.presets.empty()) return 0.0f;
+    return currentPreset().physics.quadMass;
+}
+
 FPV_API fpv_result fpv_drone_replace_props(fpv_drone *d) {
     REQUIRE_DRONE(d);
     L.server->replaceProps();
