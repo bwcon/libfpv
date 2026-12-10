@@ -43,6 +43,7 @@ struct Settings {
     float windNoiseVolume = 0.1f;  // the air over the onboard camera's mic
     HearFrom hearFrom = HearFrom::Auto;
     int osdStyle = FPV_OSD_STYLE_ANALOG;
+    std::string osdFont;  // a font folder in <data_dir>/fonts, "" = the built-in fonts
     // camera overrides (< 0 = use the preset's value)
     float cameraUptilt = -1, cameraFov = -1;
     float cameraFisheye = 0.5f;  // lens strength 0..1, 0 = off (the preset's own k1/k2)

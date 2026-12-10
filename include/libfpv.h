@@ -1509,6 +1509,10 @@ typedef struct fpv_draw_data {
 /* Texture ids that can appear in draw commands. */
 #define FPV_TEXTURE_OVERLAY_FONT 1u
 #define FPV_TEXTURE_OSD_FONT 2u
+/* A font folder's analog and HD fonts (fpv_osd_set_font), while one is
+ * selected; the OSD's draw commands name the one they use. */
+#define FPV_TEXTURE_OSD_FONT_SD 3u
+#define FPV_TEXTURE_OSD_FONT_HD 4u
 
 typedef struct fpv_texture {
     uint32_t width;
@@ -1648,6 +1652,18 @@ FPV_API fpv_result fpv_camera_set_fov(float degrees);
  * saves the choice and the overlay shows it. Any thread. */
 FPV_API fpv_osd_style fpv_osd_get_style(void);
 FPV_API void fpv_osd_set_style(fpv_osd_style style);
+
+/* OSD fonts: a folder in <data_dir>/fonts holding the files that go on the
+ * goggles' SD card, unchanged: DJI O3 sheets (*_SD.png, *_HD.png, *_O3.png)
+ * or WTFOS msp-osd fonts (font_bf.bin, font_bf_hd.bin), or a Betaflight
+ * MAX7456 font (*.mcm). The HD look and canvas use its O3 or HD font, the
+ * analog grid its SD font or .mcm; a missing one keeps the built-in font.
+ * NULL or "" selects the built-in fonts. Saved in settings.json. The OSD's
+ * draw commands then name FPV_TEXTURE_OSD_FONT_SD or _HD. FPV_ERROR_NOT_FOUND
+ * when the folder has no usable font (the current font stays). Any thread. */
+FPV_API fpv_result fpv_osd_set_font(const char *name);
+/* The selected font folder's name, "" for the built-in fonts. */
+FPV_API const char *fpv_osd_get_font(void);
 
 /* ===========================================================================
  * Audio

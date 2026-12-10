@@ -10,6 +10,7 @@
 #include "lib.h"
 #include "osd/osd.h"
 #include "overlay/overlay.h"
+#include "util/fs.h"
 
 using namespace fpv;
 
@@ -211,6 +212,15 @@ FPV_API fpv_result fpv_texture_get(uint64_t id, fpv_texture *out) {
         out->revision = 1;
         return FPV_OK;
     }
+    if (id == FPV_TEXTURE_OSD_FONT_SD || id == FPV_TEXTURE_OSD_FONT_HD) {
+        const OsdRenderer::Sheet *s = osdRenderer().sheet(id == FPV_TEXTURE_OSD_FONT_HD);
+        if (!s) return setError(FPV_ERROR_NOT_FOUND, "no font folder selected for that look");
+        out->width = (uint32_t)s->w;
+        out->height = (uint32_t)s->h;
+        out->rgba = s->rgba.data();
+        out->revision = osdRenderer().sheetRevision();
+        return FPV_OK;
+    }
     if (id == FPV_TEXTURE_OVERLAY_FONT) {
         Overlay &o = overlay();
         return o.fontTexture(*out) ? FPV_OK : setError(FPV_ERROR_INTERNAL, "overlay font unavailable");
@@ -274,6 +284,30 @@ FPV_API fpv_result fpv_osd_render_rgba(const fpv_frame *frame, uint8_t *rgba, ui
     osdRenderer().rasterize(frame->osd, rgba, width, height, stride, style,
                             style == FPV_OSD_STYLE_HD ? FPV_OSD_ROWS : osdVisibleRows(), osdNtscLines(), osdAspect());
     return FPV_OK;
+}
+
+FPV_API fpv_result fpv_osd_set_font(const char *name) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    std::string n = name ? name : "";
+    if (n.empty()) {
+        osdRenderer().clearPackage();
+    } else {
+        if (n.find_first_of("/\\") != std::string::npos || n == "." || n == "..")
+            return setError(FPV_ERROR_INVALID_ARGUMENT, "font name is a folder name in <data_dir>/fonts");
+        std::string err;
+        if (!osdRenderer().loadPackage(pathToUtf8(pathFromUtf8(L.dataDir) / "fonts" / pathFromUtf8(n)), err))
+            return setError(FPV_ERROR_NOT_FOUND, "%s", err.c_str());
+    }
+    L.settings.osdFont = n;
+    saveSettings();
+    return FPV_OK;
+}
+
+FPV_API const char *fpv_osd_get_font(void) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    return L.settings.osdFont.c_str();
 }
 
 FPV_API fpv_osd_style fpv_osd_get_style(void) {

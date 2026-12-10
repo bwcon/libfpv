@@ -13,6 +13,7 @@
 
 #include "config/bf_config.h"
 #include "lib.h"
+#include "osd/osd.h"
 #include "nlohmann/json.hpp"
 #include "util/embedded.h"
 #include "util/fs.h"
@@ -25,6 +26,8 @@ namespace fs = std::filesystem;
 using json = nlohmann::json;
 
 namespace fpv {
+
+OsdRenderer &osdRenderer();  // api_present.cpp
 
 void silenceAudio();  // api_present.cpp
 
@@ -70,6 +73,7 @@ void loadSettings() {
         std::string hear = j.value("hearFrom", std::string("auto"));
         s.hearFrom = hear == "drone" ? HearFrom::Drone : hear == "pilot" ? HearFrom::Pilot : HearFrom::Auto;
         s.osdStyle = j.value("osdStyle", s.osdStyle);
+        s.osdFont = j.value("osdFont", s.osdFont);
         s.cameraUptilt = j.value("cameraUptilt", s.cameraUptilt);
         s.cameraFov = j.value("cameraFov", s.cameraFov);
         s.cameraFisheye = std::clamp(j.value("cameraFisheye", s.cameraFisheye), 0.0f, 1.0f);
@@ -156,6 +160,7 @@ void saveSettings() {
                            : s.hearFrom == HearFrom::Pilot ? "pilot"
                                                            : "auto"},
               {"osdStyle", s.osdStyle},
+              {"osdFont", s.osdFont},
               {"cameraUptilt", s.cameraUptilt},
               {"cameraFov", s.cameraFov},
               {"cameraFisheye", s.cameraFisheye},
@@ -682,6 +687,11 @@ FPV_API fpv_result fpv_global_init(const fpv_global_config *cfgIn) {
     for (auto &e : errors) FPV_LOGW("preset ignored: %s", e.c_str());
     if (L.presets.empty()) L.presets.push_back(builtinDefaultPreset());
     loadSettings();
+    if (!L.settings.osdFont.empty()) {
+        std::string fontErr;
+        if (!osdRenderer().loadPackage(pathToUtf8(root / "fonts" / pathFromUtf8(L.settings.osdFont)), fontErr))
+            FPV_LOGW("OSD font: %s (the built-in font is used)", fontErr.c_str());
+    }
     for (auto &kv : L.settings.controlKeys) L.input.setControlKey(kv.first, kv.second);
     L.input.setKeyboardHover(L.settings.keyboardHover);
     L.input.setKeyboardThrottleExpo(L.settings.keyboardThrottleExpo);
