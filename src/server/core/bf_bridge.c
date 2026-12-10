@@ -33,6 +33,7 @@
 #include "fc/runtime_config.h"
 #include "flight/failsafe.h"
 #include "flight/mixer.h"
+#include "flight/position_estimator.h"
 #include "io/beeper.h"
 #include "io/gps.h"
 #include "io/gps_virtual.h"
@@ -293,11 +294,11 @@ int bfb_switch_eeprom(const char *path)
     initEEPROM();
     if (!existed) {
         /* a new file was created from the previous quad's memory image */
-        resetEEPROM();
+        resetEEPROM(CONFIG_RESET_EMPTY, 0);
     }
     ensureEEPROMStructureIsValid();
     if (!readEEPROM()) {
-        resetEEPROM();
+        resetEEPROMOnLoadFault();
     }
     return existed;
 }
@@ -366,6 +367,11 @@ int bfb_respawn_mode(void)
 void bfb_battery_reset(void)
 {
     batteryInit();
+}
+
+void bfb_position_reseed(void)
+{
+    positionEstimatorReseed();  /* Betaflight patch 0035 */
 }
 
 void bfb_flight_time_reset(void)
@@ -506,7 +512,10 @@ void bfb_gps_update(float east, float north, float up, float vEast, float vNorth
     if (course < 0) {
         course += 360.0f;
     }
-    setVirtualGPS(north / kMetresPerDegree, east / kMetresPerDegree, up, ground, speed3d, course);
+    // NED velocity feeds Betaflight 2026.x's position estimator; zero would
+    // drag it toward standstill.
+    setVirtualGPS(north / kMetresPerDegree, east / kMetresPerDegree, up, ground, speed3d, course,
+                  vNorth, vEast, -vUp);
 }
 
 void bfb_gps_set_home(float east, float north, float up)

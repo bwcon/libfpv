@@ -1,7 +1,8 @@
 diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
+index 566ad4e71..f6e0ceb8a 100644
 --- a/src/main/osd/osd.c
 +++ b/src/main/osd/osd.c
-@@ -535,8 +535,6 @@ static void osdCompleteInitialization(void)
+@@ -591,8 +591,6 @@ static void osdCompleteInitialization(void)
      osdIsReady = true;
  }
  
@@ -10,7 +11,7 @@ diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
  void osdInit(displayPort_t *osdDisplayPortToUse, osdDisplayPortDevice_e displayPortDeviceType)
  {
      osdDisplayPortDeviceType = displayPortDeviceType;
-@@ -1369,7 +1367,7 @@ typedef enum {
+@@ -1425,7 +1423,7 @@ typedef enum {
  
  osdState_e osdState = OSD_STATE_INIT;
  
@@ -20,9 +21,10 @@ diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
      osdState = OSD_STATE_INIT;
      // a real reboot drops the post-flight stats screen too; here it stayed
 diff --git a/src/main/osd/osd.h b/src/main/osd/osd.h
+index 9b17d95e3..b0db3e889 100644
 --- a/src/main/osd/osd.h
 +++ b/src/main/osd/osd.h
-@@ -405,6 +405,9 @@ extern uint16_t osdAuxValue;
+@@ -477,6 +477,9 @@ extern uint16_t osdAuxValue;
  
  void osdInit(displayPort_t *osdDisplayPort, osdDisplayPortDevice_e displayPortDevice);
  bool osdUpdateCheck(timeUs_t currentTimeUs, timeDelta_t currentDeltaTimeUs);
@@ -30,5 +32,5 @@ diff --git a/src/main/osd/osd.h b/src/main/osd/osd.h
 +// in-process reboot that it ran forward in time, for example a warm-up)
 +void osdRestartStateMachine(void);
  void osdUpdate(timeUs_t currentTimeUs);
+ uint16_t osdGetCapacityAlarm(void);
  
- void osdStatSetState(uint8_t statIndex, bool enabled);

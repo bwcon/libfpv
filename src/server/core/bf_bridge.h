@@ -59,6 +59,9 @@ int bfb_reboot_required(void);
 /* Forgets the battery so Betaflight detects it again on the next update:
  * the warning and critical voltages follow the new pack's cell count. */
 void bfb_battery_reset(void);
+/* The quad was moved (teleport): the position estimate restarts at rest
+ * from the next sensor readings instead of flying over from the old place. */
+void bfb_position_reseed(void);
 /* Zeroes the total armed time (the OSD flight timer). */
 void bfb_flight_time_reset(void);
 

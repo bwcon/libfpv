@@ -1,5 +1,5 @@
 diff --git a/src/main/blackbox/blackbox_virtual.c b/src/main/blackbox/blackbox_virtual.c
-index 7a5a76e6b..cc665f330 100644
+index 3ec6d7778..6173ae153 100644
 --- a/src/main/blackbox/blackbox_virtual.c
 +++ b/src/main/blackbox/blackbox_virtual.c
 @@ -28,31 +28,72 @@
@@ -10,7 +10,7 @@ index 7a5a76e6b..cc665f330 100644
 +
  #define LOGFILE_PREFIX "LOG"
  #define LOGFILE_SUFFIX "BFL"
-+#define NAME_BUFFER_LENGTH 13   //file name template: LOG00001.BFL, 13 = 12 symbols + \0
+ #define NAME_BUFFER_LENGTH 13   //file name template: LOG00001.BFL, 13 = 12 symbols + \0
  
  static FILE *blackboxVirtualFile = NULL;
  static int32_t largestLogFileNumber = 0;
@@ -60,7 +60,6 @@ index 7a5a76e6b..cc665f330 100644
  
  bool blackboxVirtualOpen(void)
  {
--    const size_t log_name_length = strlen(LOGFILE_PREFIX) + 5 + strlen(LOGFILE_SUFFIX) + 1; //file name template: LOG00001.BFL
 -    DIR *dir = opendir(".");
 +    // libfpv: a log left open (the drone went away armed, the simulator
 +    // rebooted in-process) is complete up to there: close it, start anew
@@ -73,7 +72,7 @@ index 7a5a76e6b..cc665f330 100644
  
      struct dirent *entry;
      while ((entry = readdir(dir)) != NULL) {
--        if (strlen(entry->d_name) == log_name_length
+-        if (strlen(entry->d_name) == NAME_BUFFER_LENGTH - 1
 -            && strncmp(entry->d_name, LOGFILE_PREFIX, strlen(LOGFILE_PREFIX)) == 0
 -            && strncmp(entry->d_name + 9, LOGFILE_SUFFIX, strlen(LOGFILE_SUFFIX)) == 0) {
 -
@@ -100,16 +99,11 @@ index 7a5a76e6b..cc665f330 100644
          return true;
      } else {
          return false;
-@@ -87,10 +133,12 @@ bool blackboxVirtualBeginLog(void)
-     if (blackboxVirtualFile != NULL) {
-         return false;
+@@ -89,7 +135,10 @@ bool blackboxVirtualBeginLog(void)
      }
--    const size_t name_buffer_length = snprintf(NULL, 0, "%s%05u.%s", LOGFILE_PREFIX, (largestLogFileNumber + 1) % 100000, LOGFILE_SUFFIX);
--    char filename[name_buffer_length];
--    snprintf(filename, sizeof(filename), "%s%05u.%s", LOGFILE_PREFIX, (largestLogFileNumber + 1) % 100000, LOGFILE_SUFFIX);
+     char filename[NAME_BUFFER_LENGTH];
+     snprintf(filename, NAME_BUFFER_LENGTH, "%s%05u.%s", LOGFILE_PREFIX, (largestLogFileNumber + 1) % 100000, LOGFILE_SUFFIX);
 -    blackboxVirtualFile = fopen(filename, "w");
-+    char filename[NAME_BUFFER_LENGTH];
-+    snprintf(filename, NAME_BUFFER_LENGTH, "%s%05u.%s", LOGFILE_PREFIX, (unsigned)((largestLogFileNumber + 1) % 100000), LOGFILE_SUFFIX);
 +    blackboxVirtualPrune(largestLogFileNumber + 1);
 +    char path[sizeof(blackboxVirtualDir) + NAME_BUFFER_LENGTH + 1];
 +    snprintf(path, sizeof(path), "%s/%s", blackboxVirtualDir, filename);
@@ -118,7 +112,7 @@ index 7a5a76e6b..cc665f330 100644
          largestLogFileNumber++;
      }
 diff --git a/src/main/blackbox/blackbox_virtual.h b/src/main/blackbox/blackbox_virtual.h
-index 770bfc3c7..4ef81b6a3 100644
+index ebf878e9c..380b4da6d 100644
 --- a/src/main/blackbox/blackbox_virtual.h
 +++ b/src/main/blackbox/blackbox_virtual.h
 @@ -25,6 +25,12 @@
@@ -135,10 +129,10 @@ index 770bfc3c7..4ef81b6a3 100644
  void blackboxVirtualPutChar(uint8_t value);
  void blackboxVirtualWrite(const uint8_t *buffer, uint32_t len);
 diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
-index c2e53c35c..de356607c 100644
+index cfd999dbe..17be2c76c 100644
 --- a/src/main/osd/osd.c
 +++ b/src/main/osd/osd.c
-@@ -785,9 +785,11 @@ static void osdGetBlackboxStatusString(char * buff)
+@@ -831,9 +831,11 @@ static void osdGetBlackboxStatusString(char * buff)
          break;
      }
  

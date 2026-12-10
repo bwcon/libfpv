@@ -52,6 +52,7 @@ inline const OsdElementName *osdElementNames(int *count) {
         {"osd_battery_usage_pos", "Battery used bar", OSD_GROUP_BATTERY},
         {"osd_efficiency_pos", "mAh per km", OSD_GROUP_BATTERY},
         {"osd_remaining_time_estimate_pos", "Flight time left", OSD_GROUP_BATTERY},
+        {"osd_battery_profile_name_pos", "Battery profile name", OSD_GROUP_BATTERY},
 
         {"osd_flymode_pos", "Flight mode", OSD_GROUP_FLIGHT},
         {"osd_throttle_pos", "Throttle", OSD_GROUP_FLIGHT},
@@ -83,6 +84,17 @@ inline const OsdElementName *osdElementNames(int *count) {
         {"osd_gps_lap_curr_pos", "Current lap", OSD_GROUP_GPS},
         {"osd_gps_lap_prev_pos", "Last lap", OSD_GROUP_GPS},
         {"osd_gps_lap_best3_pos", "Best three laps", OSD_GROUP_GPS},
+        // Betaflight 2026.x Flight Plan (waypoint autopilot)
+        {"osd_pos_hold_ready_pos", "Position hold ready", OSD_GROUP_GPS},
+        {"osd_wp_number_pos", "Waypoint number", OSD_GROUP_GPS},
+        {"osd_wp_current_lat_pos", "Waypoint latitude", OSD_GROUP_GPS},
+        {"osd_wp_current_lon_pos", "Waypoint longitude", OSD_GROUP_GPS},
+        {"osd_wp_current_alt_pos", "Waypoint height", OSD_GROUP_GPS},
+        {"osd_wp_distance_pos", "Distance to waypoint", OSD_GROUP_GPS},
+        {"osd_wp_direction_pos", "Arrow to waypoint", OSD_GROUP_GPS},
+        {"osd_wp_next_number_pos", "Next waypoint number", OSD_GROUP_GPS},
+        {"osd_wp_eta_pos", "Time to waypoint", OSD_GROUP_GPS},
+        {"osd_nav_map_pos", "Navigation map", OSD_GROUP_GPS},
 
         {"osd_tim_1_pos", "Timer 1", OSD_GROUP_TIMERS},
         {"osd_tim_2_pos", "Timer 2", OSD_GROUP_TIMERS},

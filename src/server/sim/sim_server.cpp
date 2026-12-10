@@ -14,6 +14,7 @@
 #include <sstream>
 
 #include "config/bf_config.h"
+#include "config/eeprom_names.h"
 #include "core/bf_bridge.h"
 #include "sim/sim.h"
 #include "util/fs.h"
@@ -43,13 +44,9 @@ size_t upgradeIndex(const char *name) {
 const char *const kEepromUpgrade = kEepromUpgrades[std::size(kEepromUpgrades) - 1];
 fs::path upgradeMarker(const std::string &eeprom) { return pathFromUtf8(eeprom + ".upgrade"); }
 
-// The EEPROM layout of this build, named in the diffs it writes: the Vita's
-// compiler makes enums one byte, a desktop's four (docs/VITA.md).
-#if defined(__vita__)
-const char kEepromLayout[] = "vita";
-#else
-const char kEepromLayout[] = "desktop";
-#endif
+// The EEPROM layout of this build, named in the diffs it writes
+// (config/eeprom_names.h).
+const char kEepromLayout[] = LIBFPV_EEPROM_LAYOUT;
 // Builds that keep each quad's configuration as text too, for a build with
 // another layout or a data folder without the EEPROMs: not a browser (its
 // storage is never copied anywhere).
@@ -65,17 +62,16 @@ bool endsWith(const std::string &s, const char *suffix) {
 }
 // An EEPROM of this build's layout, by its file name.
 bool ownEepromName(const std::string &name) {
-#if defined(__vita__)
-    return endsWith(name, ".vita.eeprom");
-#else
-    return endsWith(name, ".eeprom") && !endsWith(name, ".vita.eeprom");
-#endif
+    // the longest name that matches decides the layout
+    for (const char *ext : LIBFPV_EEPROM_EXTS)
+        if (endsWith(name, ext)) return std::strcmp(ext, LIBFPV_EEPROM_EXT) == 0;
+    return false;
 }
-// <quad>.eeprom or <quad>.vita.eeprom: <quad>.diff.txt next to it
+// <quad> plus any layout's EEPROM name: <quad>.diff.txt next to it
 fs::path diffPathFor(const std::string &eeprom) {
     fs::path p = pathFromUtf8(eeprom);
     std::string name = pathToUtf8(p.filename());
-    for (const char *ext : {".vita.eeprom", ".eeprom"}) {
+    for (const char *ext : LIBFPV_EEPROM_EXTS) {
         if (endsWith(name, ext)) {
             name.resize(name.size() - std::strlen(ext));
             break;
@@ -113,16 +109,14 @@ SimServer::SimServer(ChannelSource &input, CollisionWorld *sharedWorld)
 SimServer::~SimServer() { m_runner.stop(); }
 
 std::string SimServer::eepromPathFor(const DronePreset &p) const {
-#if defined(__vita__)
     // Betaflight's EEPROM is its parameter groups as they lie in memory: the
-    // Vita's compiler makes enums one byte (a desktop's are four), so a
-    // desktop EEPROM would be misread here (the modes, ARM on AUX1 among
-    // them, silently scrambled). Its own name keeps one copied from a PC from
-    // ever loading; configurations travel as `diff all` text (docs/VITA.md).
-    return pathToUtf8(pathFromUtf8(m_cfg.eepromDir) / (p.fileName + ".vita.eeprom"));
-#else
-    return pathToUtf8(pathFromUtf8(m_cfg.eepromDir) / (p.fileName + ".eeprom"));
-#endif
+    // Vita's compiler makes enums one byte (a desktop's are four), and
+    // Betaflight 2026.12 changed many groups against the 2025.12 builds, so
+    // another build's EEPROM would be misread here (the modes, ARM on AUX1
+    // among them, silently scrambled). Each layout's own name keeps another's
+    // from ever loading; configurations travel as `diff all` text
+    // (docs/VITA.md, config/eeprom_names.h).
+    return pathToUtf8(pathFromUtf8(m_cfg.eepromDir) / (p.fileName + LIBFPV_EEPROM_EXT));
 }
 
 std::string SimServer::cliRun(const std::string &script) {

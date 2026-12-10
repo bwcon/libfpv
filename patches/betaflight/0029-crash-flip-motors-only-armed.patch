@@ -1,8 +1,8 @@
 diff --git a/src/main/flight/mixer.c b/src/main/flight/mixer.c
-index a2d5bc8b9..fff5b4b8b 100644
+index 951d33514..6dba96a5e 100644
 --- a/src/main/flight/mixer.c
 +++ b/src/main/flight/mixer.c
-@@ -282,7 +282,10 @@ static bool applyCrashFlipModeToMotors(void)
+@@ -295,7 +295,10 @@ static bool applyCrashFlipModeToMotors(void)
      static float tiltAngleAtStart = 1.0f;
  #endif
  
@@ -12,5 +12,5 @@ index a2d5bc8b9..fff5b4b8b 100644
 +    // motors here and skip mixTable()'s disarmed motor values
 +    if (!isCrashFlipModeActive() || !ARMING_FLAG(ARMED)) {
  #ifdef USE_ACC
-         // trigger the capture of initial tilt angle on next activation of crashflip mode
+ 
          isTiltAngleAtStartSet = false;

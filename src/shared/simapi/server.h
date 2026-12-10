@@ -33,7 +33,7 @@ namespace fpv {
 enum class CliResult { Ok = 0, Busy = 1, Error = 2 };  // Busy: the Configurator is in CLI mode
 
 struct ServerConfig {
-    std::string eepromDir;      // one Betaflight EEPROM per quad: <dir>/<preset file name>.eeprom
+    std::string eepromDir;      // one Betaflight EEPROM per quad: <dir>/<preset file name>.bf2026-12.eeprom (config/eeprom_names.h)
     DronePreset preset;         // the quad flown first
     std::string defaultDiff;    // fpv_set_default_betaflight_diff, applied to new EEPROMs
     bool configurator = true;   // Betaflight Configurator over WebSocket

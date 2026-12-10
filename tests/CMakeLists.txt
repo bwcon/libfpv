@@ -1,6 +1,6 @@
 add_executable(fpv_tests test_main.cpp)
 target_link_libraries(fpv_tests PRIVATE libfpv::fpv)
-target_include_directories(fpv_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/client)  # overlay/osd_element_names.h
+target_include_directories(fpv_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/client ${PROJECT_SOURCE_DIR}/src/shared)  # overlay/osd_element_names.h, config/eeprom_names.h
 target_compile_definitions(fpv_tests PRIVATE LIBFPV_TEST_DIFF_DIR="${CMAKE_CURRENT_SOURCE_DIR}/diffs")
 if(EMSCRIPTEN)
   # Node: real files (the diff corpus, a temporary data folder)

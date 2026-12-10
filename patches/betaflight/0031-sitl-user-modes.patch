@@ -1,9 +1,11 @@
+diff --git a/src/main/msp/msp_box.c b/src/main/msp/msp_box.c
+index 80d889fde..f8e2d162b 100644
 --- a/src/main/msp/msp_box.c
 +++ b/src/main/msp/msp_box.c
-@@ -356,6 +356,15 @@ void initActiveBoxIds(void)
+@@ -370,6 +370,15 @@ void initActiveBoxIds(void)
      }
  #endif
-
+ 
 +#ifdef SIMULATOR_BUILD
 +    // A simulator has no PINIO pins, so no pinioBox observes BOXUSERx. Turn them
 +    // on anyway: the simulator host reads them to trigger its own actions (for

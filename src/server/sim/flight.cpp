@@ -277,6 +277,7 @@ void Flight::teleport(Vec3 pos, Quat rot) {
     rcRespawnGrace();
     m_damageGraceUntil = m_simTime + kRespawnDamageGrace;
     m_lastGroundContact = -1;
+    if (m_bfReady) bfb_position_reseed();
 }
 
 // A respawned (moved or repaired) drone gets 1 s in which no RC packet is

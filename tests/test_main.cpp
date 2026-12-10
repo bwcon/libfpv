@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "libfpv.h"
+#include "config/eeprom_names.h"  // header-only: this build's EEPROM names
 #include "overlay/osd_element_names.h"  // header-only: the overlay's OSD element names
 
 #if defined(_WIN32)
@@ -1186,8 +1187,8 @@ void testDefaultDiff() {
     const char *tuned = "betafpv-air65-ii", *other = "freestyler-5";
     activate(other);
     fs::path eeprom = fs::path(g_dataDir) / "eeprom";
-    fs::remove(eeprom / (std::string(tuned) + ".eeprom"));
-    fs::remove(eeprom / (std::string(tuned) + ".eeprom.upgrade"));
+    fs::remove(eeprom / (std::string(tuned) + LIBFPV_EEPROM_EXT));
+    fs::remove(eeprom / (std::string(tuned) + LIBFPV_EEPROM_EXT ".upgrade"));
     fpv_set_default_betaflight_diff("# diff all\ndefaults nosave\nset craft_name = GAMECFG\nrateprofile 0\n"
                                     "set roll_srate = 53\nsave\n");
     activate(tuned);
@@ -1199,8 +1200,8 @@ void testDefaultDiff() {
     CHECK(cli("get craft_name").find("GAMECFG") == std::string::npos, "existing EEPROM left alone");
     fpv_set_default_betaflight_diff(nullptr);
     // later tests fly this quad on libfpv's own configuration
-    fs::remove(eeprom / (std::string(tuned) + ".eeprom"));
-    fs::remove(eeprom / (std::string(tuned) + ".eeprom.upgrade"));
+    fs::remove(eeprom / (std::string(tuned) + LIBFPV_EEPROM_EXT));
+    fs::remove(eeprom / (std::string(tuned) + LIBFPV_EEPROM_EXT ".upgrade"));
 }
 
 // Each quad's configuration is kept as text next to its EEPROM, for a build
@@ -1245,28 +1246,28 @@ void testDiffTransfer() {
     cli("set craft_name = DESKTOPCFG\nsave");
     activate(other);
     std::string text = read(diff);
-    CHECK(text.rfind(header + "desktop\n", 0) == 0, "diff written with its layout: %.80s", text.c_str());
+    CHECK(text.rfind(header + LIBFPV_EEPROM_LAYOUT "\n", 0) == 0, "diff written with its layout: %.80s", text.c_str());
     CHECK(text.find("set craft_name = DESKTOPCFG") != std::string::npos, "the quad's edits in its diff");
 
     // one from another layout is replayed as it is, the tune and switches with it
-    text = replace(replace(text, header + "desktop", header + "vita"), "DESKTOPCFG", "VITACFG");
+    text = replace(replace(text, header + LIBFPV_EEPROM_LAYOUT, header + "desktop"), "DESKTOPCFG", "VITACFG");
     text += "\nset gyro_lpf2_static_hz = 555\n";
     std::ofstream(diff, std::ios::binary | std::ios::trunc) << text;
     activate(quad);
     CHECK(cli("get craft_name").find("= VITACFG") != std::string::npos, "diff from another layout imported");
     CHECK(cli("get gyro_lpf2_static_hz").find("= 555") != std::string::npos, "its tune imported as it is");
     CHECK(cli("aux").find("aux 0 0 0 1700 2100") != std::string::npos, "ARM still on AUX1");
-    CHECK(fs::exists(dir / (std::string(quad) + ".eeprom.source")), "the import is remembered");
+    CHECK(fs::exists(dir / (std::string(quad) + LIBFPV_EEPROM_EXT ".source")), "the import is remembered");
     // left unchanged, it stays the other build's text: copied back, it is not imported there again
     activate(other);
-    CHECK(read(diff).rfind(header + "vita\n", 0) == 0, "an imported diff not rewritten while the quad is unchanged");
+    CHECK(read(diff).rfind(header + "desktop\n", 0) == 0, "an imported diff not rewritten while the quad is unchanged");
     activate(quad);
 
     // not again: the edits made since stay, and the text becomes this build's
     cli("set craft_name = LOCALEDIT\nsave");
     activate(other);
     text = read(diff);
-    CHECK(text.rfind(header + "desktop\n", 0) == 0 && text.find("LOCALEDIT") != std::string::npos,
+    CHECK(text.rfind(header + LIBFPV_EEPROM_LAYOUT "\n", 0) == 0 && text.find("LOCALEDIT") != std::string::npos,
           "an imported diff is replaced by this build's: %.80s", text.c_str());
     activate(quad);
     CHECK(cli("get craft_name").find("= LOCALEDIT") != std::string::npos, "an imported diff is not imported again");
@@ -1284,16 +1285,16 @@ void testDiffTransfer() {
     // another layout): this build's own text makes the quad
     cli("set craft_name = BAREFOLDER\nset gyro_lpf2_static_hz = 444\nsave");
     activate(other);
-    for (const char *ext : {".eeprom", ".eeprom.upgrade", ".eeprom.source"})
+    for (const char *ext : {LIBFPV_EEPROM_EXT, LIBFPV_EEPROM_EXT ".upgrade", LIBFPV_EEPROM_EXT ".source"})
         fs::remove(dir / (std::string(quad) + ext));
-    CHECK(read(diff).rfind(header + "desktop\n", 0) == 0, "this build's own text kept");
+    CHECK(read(diff).rfind(header + LIBFPV_EEPROM_LAYOUT "\n", 0) == 0, "this build's own text kept");
     activate(quad);
     CHECK(cli("get craft_name").find("= BAREFOLDER") != std::string::npos, "own text imported into a new EEPROM");
     CHECK(cli("get gyro_lpf2_static_hz").find("= 444") != std::string::npos, "with the whole configuration");
 
     // later tests fly this quad on libfpv's own configuration
     activate(other);
-    for (const char *ext : {".eeprom", ".eeprom.upgrade", ".eeprom.source", ".diff.txt"})
+    for (const char *ext : {LIBFPV_EEPROM_EXT, LIBFPV_EEPROM_EXT ".upgrade", LIBFPV_EEPROM_EXT ".source", ".diff.txt"})
         fs::remove(dir / (std::string(quad) + ext));
 }
 
@@ -1313,7 +1314,7 @@ void testFirstRunSmallAngleCameraAngle() {
     const char *fresh = "betafpv-air65-ii", *other = "freestyler-5";
     fs::path eeprom = fs::path(g_dataDir) / "eeprom";
     activate(other);
-    for (const char *ext : {".eeprom", ".eeprom.upgrade", ".eeprom.source", ".diff.txt"})
+    for (const char *ext : {LIBFPV_EEPROM_EXT, LIBFPV_EEPROM_EXT ".upgrade", LIBFPV_EEPROM_EXT ".source", ".diff.txt"})
         fs::remove(eeprom / (std::string(fresh) + ext));
     activate(fresh);
     char *o = nullptr;

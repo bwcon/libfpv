@@ -1,4 +1,5 @@
 diff --git a/src/main/flight/position.c b/src/main/flight/position.c
+index fc2ca5916..886f1923b 100644
 --- a/src/main/flight/position.c
 +++ b/src/main/flight/position.c
 @@ -31,6 +31,8 @@
@@ -10,30 +11,39 @@ diff --git a/src/main/flight/position.c b/src/main/flight/position.c
  #include "fc/runtime_config.h"
  
  #include "flight/position.h"
-@@ -98,6 +100,17 @@
-     static float baroAltOffsetCm = 0.0f;
-     static float newBaroAltOffsetCm = 0.0f;
+@@ -168,6 +170,16 @@ void positionUpdate(void)
+         wasArmed = isArmed;
+     }
  
-+    // Filter and differentiate over the time actually elapsed: the task can
-+    // run below its nominal rate (simulators), which made the altitude lag
-+    // and the vario read too high by the same factor.
++    // Filter over the time actually elapsed, as the estimator does: the task
++    // can run below its nominal rate (simulators).
 +    static timeUs_t previousTimeUs = 0;
 +    const timeUs_t nowUs = micros();
 +    const timeDelta_t elapsedUs = previousTimeUs ? cmpTimeUs(nowUs, previousTimeUs) : 0;
 +    previousTimeUs = nowUs;
-+    const float sampleTimeS = (elapsedUs > 0 && elapsedUs < 1000000) ? elapsedUs * 1e-6f : HZ_TO_INTERVAL(TASK_ALTITUDE_RATE_HZ);
++    const float sampleTimeS = (elapsedUs > 0 && elapsedUs < 1000000) ? elapsedUs * 1e-6f : HZ_TO_INTERVAL(TASK_POSITION_RATE_HZ);
 +    pt2FilterUpdateCutoff(&altitudeLpf, pt2FilterGain(positionConfig()->altitude_lpf / 100.0f, sampleTimeS));
 +    pt2FilterUpdateCutoff(&altitudeDerivativeLpf, pt2FilterGain(positionConfig()->altitude_d_lpf / 100.0f, sampleTimeS));
 +
-     float baroAltCm = 0.0f;
-     float gpsTrust = 0.3f; // if no pDOP value, use 0.3, intended range 0-1;
-     bool haveBaroAlt = false; // true if baro exists and has been calibrated on power up
-@@ -193,7 +206,7 @@
+     positionEstimatorUpdate();
  
-     // *** calculate Vario signal
-     static float previousZeroedAltitudeCm = 0.0f;
--    zeroedAltitudeDerivative = (zeroedAltitudeCm - previousZeroedAltitudeCm) * TASK_ALTITUDE_RATE_HZ; // cm/s
-+    zeroedAltitudeDerivative = (zeroedAltitudeCm - previousZeroedAltitudeCm) / sampleTimeS; // cm/s
-     previousZeroedAltitudeCm = zeroedAltitudeCm;
+     updateAltitudeFromEstimate();
+diff --git a/src/main/flight/position_estimator.c b/src/main/flight/position_estimator.c
+index 73913948d..c3e6b7609 100644
+--- a/src/main/flight/position_estimator.c
++++ b/src/main/flight/position_estimator.c
+@@ -1303,7 +1303,13 @@ static void crossCalibrateOffsets(sensorCalEntry_t *sources, int count, float kf
+ void positionEstimatorUpdate(void)
+ {
+     const timeUs_t nowUs = micros();
+-    const float dt = HZ_TO_INTERVAL(TASK_POSITION_RATE_HZ);
++    // Predict over the time actually elapsed: the task can run below its
++    // nominal rate (simulators), which made the altitude lag and the
++    // velocity read too high by the same factor.
++    static timeUs_t previousUs = 0;
++    const timeDelta_t elapsedUs = previousUs ? cmpTimeUs(nowUs, previousUs) : 0;
++    previousUs = nowUs;
++    const float dt = (elapsedUs > 0 && elapsedUs < 1000000) ? elapsedUs * 1e-6f : HZ_TO_INTERVAL(TASK_POSITION_RATE_HZ);
  
-     zeroedAltitudeDerivative = pt2FilterApply(&altitudeDerivativeLpf, zeroedAltitudeDerivative);
+     const bool wantXY = positionEstimatorWantXYFusion();
+     if (wantXY != xyEnabled) {

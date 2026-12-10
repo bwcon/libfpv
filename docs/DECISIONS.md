@@ -467,7 +467,7 @@ such limit.
 ### D7. One EEPROM per quad preset
 
 Each preset has its own Betaflight EEPROM at
-`<data_dir>/eeprom/<preset>.eeprom`, like one flight controller per real
+`<data_dir>/eeprom/<preset>.bf2026-12.eeprom` (`config/eeprom_names.h`), like one flight controller per real
 quad. Switching presets saves pending changes and then re-reads the other
 file (`initEEPROM` → `ensureEEPROMStructureIsValid` → `readEEPROM`). A
 missing file is first reset to Betaflight defaults, so it never inherits
@@ -2325,7 +2325,12 @@ has to keep that working:
    name in `kEepromLayout`, which marks its texts, and its file names in
    `ownEepromName` and `diffPathFor`. A shared EEPROM name would let one
    side load the other's file and fly it with its modes scrambled, with no
-   arming flag saying so.
+   arming flag saying so. The same holds for a new Betaflight version: the
+   Betaflight 2026.12 builds name their EEPROMs `<quad>.bf2026-12.eeprom`
+   (Vita: `<quad>.vita.bf2026-12.eeprom`) and their texts
+   `desktop-bf2026-12` / `vita-bf2026-12`, all in
+   `src/shared/config/eeprom_names.h`. A quad saved by a 2025.12 build
+   comes over through its `<quad>.diff.txt`.
 3. **Keep the texts on (`kExportDiffs`)** unless the platform's storage
    never leaves it (a browser). Measure what `diff all` and the start-up
    pass cost there if its CPU is tight.

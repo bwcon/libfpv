@@ -1,36 +1,12 @@
-diff --git a/src/main/flight/dyn_notch_filter.c b/src/main/flight/dyn_notch_filter.c
-index e65fce94b..166b187aa 100644
---- a/src/main/flight/dyn_notch_filter.c
-+++ b/src/main/flight/dyn_notch_filter.c
-@@ -29,6 +29,7 @@
-  */
- 
- #include <math.h>
-+#include <string.h>
- #include <stdint.h>
- 
- #include "platform.h"
-@@ -176,6 +177,11 @@ void dynNotchInit(const dynNotchConfig_t *config, const timeUs_t targetLooptimeU
- 
-     sampleCount = MAX(1, nyquistHz / dynNotch.maxHz); // maxHz = 600 & looprateHz = 8000 -> sampleCount = 6
-     sampleCountRcp = 1.0f / sampleCount;
-+    // a re-init (SITL reboots in-process) may lower sampleCount below the
-+    // running index, which dynNotchUpdate() would then never wrap
-+    sampleIndex = 0;
-+    memset(sampleAccumulator, 0, sizeof(sampleAccumulator));
-+    memset(&state, 0, sizeof(state));
- 
-     sdftSampleRateHz = looprateHz / sampleCount;
-     // eg 8k, user max 600hz, int(4000/600) = 6 (6.666), sdftSampleRateHz = 1333hz, range 666Hz
 diff --git a/src/main/target/common_post.h b/src/main/target/common_post.h
-index 0eb9d43f7..df0b08db0 100644
+index 01a61cad5..f1554cd3e 100644
 --- a/src/main/target/common_post.h
 +++ b/src/main/target/common_post.h
-@@ -552,8 +552,9 @@
- #define USE_WS2811_SINGLE_COLOUR
+@@ -757,8 +757,9 @@
+ #endif
  #endif
  
--#if defined(SIMULATOR_BUILD) || defined(UNIT_TEST)
+-#if ENABLE_SIMULATOR || defined(UNIT_TEST)
 -// This feature uses 'arm_math.h', which does not exist for x86.
 +#if defined(UNIT_TEST)
 +// The dynamic notch's SDFT (common/sdft.c) is plain C now: a simulator

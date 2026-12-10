@@ -160,6 +160,7 @@ std::string betaflightFirstRunScript(bool ntsc, bool wide) {
     s << modeLine(4, kAirModeSwitch) << "\n";  // AIR MODE on AUX5 high
     s << modeLine(5, kOsdSwitch) << "\n";      // OSD DISABLE on AUX6 high
     s << "set crashflip_rate = 30\n";   // turtle cuts power past ~90 deg and fast spins
+    s << "set crashflip_auto_rearm = ON\n";  // Betaflight 2026.x: turtle off while armed flies on
     s << "set box_user_1_name = RESPAWN\n";  // USER1 is the respawn switch
     s << "set small_angle = 180\n";     // arms at any attitude, upside down too
     s << "set vcd_video_system = " << (ntsc ? "NTSC" : "PAL") << "\n";
@@ -371,6 +372,25 @@ DiffImport buildDiffImport(const std::string &diffText, bool ntsc) {
         {"gps_sbas_", "GPS hardware"},
         {"gps_auto_", "GPS hardware"},
         {"gps_baud", "GPS hardware"},
+        // Betaflight 2026.12 also sets the serial ports per function
+        {"gps_uart", "serial ports: the simulator receives RC over MSP"},
+        {"rx_uart", "serial ports: the simulator receives RC over MSP"},
+        {"msp_1_", "serial ports: the simulator receives RC over MSP"},
+        {"msp_2_", "serial ports: the simulator receives RC over MSP"},
+        {"msp_3_", "serial ports: the simulator receives RC over MSP"},
+        {"telemetry_1_", "serial ports: the simulator receives RC over MSP"},
+        {"telemetry_2_", "serial ports: the simulator receives RC over MSP"},
+        {"telemetry_3_", "serial ports: the simulator receives RC over MSP"},
+        {"blackbox_uart", "serial ports: the simulator receives RC over MSP"},
+        {"blackbox_baud", "serial ports: the simulator receives RC over MSP"},
+        {"esc_sensor_uart", "serial ports: the simulator receives RC over MSP"},
+        {"osd_uart", "serial ports: the simulator receives RC over MSP"},
+        {"osd_custom_text_uart", "serial ports: the simulator receives RC over MSP"},
+        {"osd_custom_text_baud", "serial ports: the simulator receives RC over MSP"},
+        {"rcdevice_uart", "serial ports: the simulator receives RC over MSP"},
+        {"gimbal_uart", "serial ports: the simulator receives RC over MSP"},
+        {"opticalflow_uart", "serial ports: the simulator receives RC over MSP"},
+        {"rangefinder_uart", "serial ports: the simulator receives RC over MSP"},
     };
     // Features the simulator can honour.
     static const std::vector<std::string> kAllowedFeatures = {"AIRMODE", "ANTI_GRAVITY", "DYNAMIC_FILTER", "OSD",

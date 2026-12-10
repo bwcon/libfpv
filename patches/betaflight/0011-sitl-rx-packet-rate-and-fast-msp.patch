@@ -1,7 +1,8 @@
 diff --git a/src/main/fc/tasks.c b/src/main/fc/tasks.c
+index ed382bf80..07eea4852 100644
 --- a/src/main/fc/tasks.c
 +++ b/src/main/fc/tasks.c
-@@ -502,7 +502,14 @@
+@@ -579,7 +579,14 @@ void tasksInit(void)
      setTaskEnabled(TASK_MAIN, true);
  
      setTaskEnabled(TASK_SERIAL, true);
@@ -17,11 +18,12 @@ diff --git a/src/main/fc/tasks.c b/src/main/fc/tasks.c
      const bool useBatteryVoltage = batteryConfig()->voltageMeterSource != VOLTAGE_METER_NONE;
      setTaskEnabled(TASK_BATTERY_VOLTAGE, useBatteryVoltage);
 diff --git a/src/main/rx/rx.c b/src/main/rx/rx.c
+index 98bd5444a..b75694744 100644
 --- a/src/main/rx/rx.c
 +++ b/src/main/rx/rx.c
-@@ -542,6 +542,13 @@
+@@ -605,6 +605,13 @@ FAST_CODE_NOINLINE void rxFrameCheck(timeUs_t currentTimeUs, timeDelta_t current
              const uint8_t frameStatus = rxRuntimeState.rcFrameStatusFn(&rxRuntimeState);
-             DEBUG_SET(DEBUG_RX_SIGNAL_LOSS, 1, (frameStatus & RX_FRAME_FAILSAFE));
+             DEBUG_SET(DEBUG_RX_SIGNAL_LOSS, 1, (frameStatus & RX_FRAME_FAILSAFE));  //!< Frame Failsafe Flag
              rxDataReceived = (frameStatus & RX_FRAME_COMPLETE) && !(frameStatus & (RX_FRAME_FAILSAFE | RX_FRAME_DROPPED));
 +#if defined(SIMULATOR_BUILD)
 +            // The simulator's receiver is checked on every scheduler pass
