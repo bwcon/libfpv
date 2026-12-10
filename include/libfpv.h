@@ -1732,7 +1732,10 @@ FPV_API fpv_result fpv_import_betaflight_diff(const char *diff_text, char **out_
  * creates a drone's Betaflight configuration: the first flight of each
  * drone, and after the player resets it in the overlay (F8 > Drone).
  * Existing configurations are left alone. Call it before fpv_global_init
- * to cover the drone that init creates; NULL or "" clears it. */
+ * to cover the drone that init creates; NULL or "" clears it.
+ * Lines between "# if analog" and "# endif" go only to quads with analog
+ * video, those between "# if digital" and "# endif" only to digital ones
+ * (Betaflight's HD canvas): an OSD layout for each, say. */
 FPV_API void fpv_set_default_betaflight_diff(const char *diff_text);
 
 /* Physical presets (frame, motor, prop, battery, camera). */

@@ -139,7 +139,7 @@ void SimServer::applyFirstRunConfig(const DronePreset &p) {
     if (!m_cfg.defaultDiff.empty()) {
         // the game's setup goes on top: without the import's own reset to
         // defaults, which would drop the preset tune
-        std::string game = buildDiffImport(m_cfg.defaultDiff, presetNtsc(p)).script;
+        std::string game = buildDiffImport(diffForVideo(m_cfg.defaultDiff, p.vtx.digital), presetNtsc(p)).script;
         const std::string reset = "defaults nosave\n";
         if (game.rfind(reset, 0) == 0) game.erase(0, reset.size());
         script += game;

@@ -549,6 +549,28 @@ DiffImport buildDiffImport(const std::string &diffText, bool ntsc) {
     return imp;
 }
 
+std::string diffForVideo(const std::string &diffText, bool digital) {
+    std::string out, line;
+    bool keep = true;
+    size_t pos = 0;
+    while (pos < diffText.size()) {
+        size_t end = diffText.find('\n', pos);
+        if (end == std::string::npos) end = diffText.size();
+        line = diffText.substr(pos, end - pos);
+        pos = end + 1;
+        std::string t = line;
+        while (!t.empty() && (t.back() == '\r' || t.back() == ' ' || t.back() == '\t')) t.pop_back();
+        size_t s = t.find_first_not_of(" \t");
+        t = s == std::string::npos ? "" : t.substr(s);
+        for (char &ch : t) ch = (char)std::tolower((unsigned char)ch);
+        if (t == "# if analog") keep = !digital;
+        else if (t == "# if digital") keep = digital;
+        else if (t == "# endif") keep = true;
+        else if (keep) out += line + "\n";
+    }
+    return out;
+}
+
 std::string formatImportReport(const DiffImport &imp, const std::string &cliOutput) {
     std::ostringstream r;
     if (!imp.firmware.empty()) r << "Source: " << imp.firmware << "\n";

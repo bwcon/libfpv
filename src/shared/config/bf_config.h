@@ -70,6 +70,12 @@ struct DiffImport {
 DiffImport buildDiffImport(const std::string &diffText, bool ntsc = false);
 std::string formatImportReport(const DiffImport &imp, const std::string &cliOutput);
 
+// A diff for one quad's video: the lines between "# if analog" and
+// "# endif" are kept only for an analog quad, those between "# if digital"
+// and "# endif" only for a digital one (its HD canvas), the rest for both.
+// The markers are comments, so the text stays a diff Betaflight reads.
+std::string diffForVideo(const std::string &diffText, bool digital);
+
 // A quad's configuration as text, for a build whose EEPROMs it cannot read
 // (the Vita's lay the parameter groups out differently, docs/VITA.md): a
 // `diff all` with a first line naming the EEPROM layout of the build that

@@ -1190,12 +1190,16 @@ void testDefaultDiff() {
     fs::remove(eeprom / (std::string(tuned) + LIBFPV_EEPROM_EXT));
     fs::remove(eeprom / (std::string(tuned) + LIBFPV_EEPROM_EXT ".upgrade"));
     fpv_set_default_betaflight_diff("# diff all\ndefaults nosave\nset craft_name = GAMECFG\nrateprofile 0\n"
-                                    "set roll_srate = 53\nsave\n");
+                                    "set roll_srate = 53\n# if digital\nset pilot_name = HDPILOT\n# endif\n"
+                                    "# if analog\nset pilot_name = SDPILOT\n# endif\nsave\n");
     activate(tuned);
     CHECK(cli("get craft_name").find("= GAMECFG") != std::string::npos, "default diff applied to a new EEPROM");
     CHECK(cli("get roll_srate").find("roll_srate = 53") != std::string::npos, "default diff rates applied");
     CHECK(cli("get gyro_lpf2_static_hz").find("= 600") != std::string::npos, "preset tune kept under the default diff");
     CHECK(cli("aux").find("aux 0 0 0 1700 2100") != std::string::npos, "ARM still on AUX1");
+    // the Air65's video is analog: only the analog section
+    CHECK(cli("get pilot_name").find("= SDPILOT") != std::string::npos, "analog section applied: %s",
+          cli("get pilot_name").c_str());
     activate(other);
     CHECK(cli("get craft_name").find("GAMECFG") == std::string::npos, "existing EEPROM left alone");
     fpv_set_default_betaflight_diff(nullptr);
