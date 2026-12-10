@@ -616,14 +616,21 @@ void testOsdHdCanvas() {
 // The LED strip Betaflight drives reaches the frame: colours and grid cells.
 void testLedStrip() {
     char *o = nullptr;
-    // colour 2 is red, 10 is blue (Betaflight's default palette)
-    CHECK(fpv_cli_exec("feature LED_STRIP\nled 0 1,2::C:2\nled 1 14,13::C:10\nsave\n", &o) == FPV_OK, "LEDs: %s",
-          o ? o : fpv_last_error());
-    fpv_free(o);
-    Session s;
     float p[3] = {0, 0, 0};
-    s.spawn(p);
-    s.run(5.0f);  // past the reboot after the save, which turns the strip on
+    {
+        // the quad's own EEPROM: whichever quad an earlier test left active
+        // would get the settings otherwise
+        Session setup;
+        setup.spawn(p);
+        // colour 2 is red, 10 is blue (Betaflight's default palette)
+        CHECK(fpv_cli_exec("feature LED_STRIP\nled 0 1,2::C:2\nled 1 14,13::C:10\nsave\n", &o) == FPV_OK,
+              "LEDs: %s", o ? o : fpv_last_error());
+        fpv_free(o);
+        setup.destroy();
+    }
+    Session s;
+    s.spawn(p);  // the feature takes effect at boot: the spawn reboots for it
+    s.run(5.0f);  // past the boot logo
     CHECK(s.f.led_count == 2, "2 LEDs, got %u", s.f.led_count);
     if (s.f.led_count == 2) {
         const uint8_t *a = s.f.led_rgb[0], *b = s.f.led_rgb[1];
