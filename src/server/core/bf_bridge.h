@@ -92,6 +92,11 @@ int bfb_gps_running(void);
  * does not have that way yet (features apply at boot), or changes the motor
  * protocol family or bidirectional DShot (the motor driver starts at boot). */
 int bfb_features_pending(void);
+/* The LED strip's last frame (bf_ledstrip.c): for each configured LED, in
+ * strip order, its colour (3 bytes RGB) and its position on Betaflight's
+ * 16 x 16 LED grid (x << 4 | y). Returns the LED count, 0 when the LED_STRIP
+ * feature is off. */
+int bfb_led_strip(uint8_t *rgb, uint8_t *xy, int max);
 /* Betaflight's debug[] values, as `debug_mode` sets them (the blackbox's
  * debug fields). */
 #define BFB_DEBUG_VALUE_COUNT 8

@@ -784,6 +784,12 @@ extern "C" FPV_API fpv_result fpv_drone_tick(fpv_drone *d, float frameDt, fpv_fr
         for (uint32_t c = 0; c < FPV_OSD_COLS && c < f.osd_canvas_cols; c++)
             f.osd[r * FPV_OSD_COLS + c] = f.osd_canvas[r * f.osd_canvas_cols + c];
     f.osd_revision = cur.osdRevision;
+    f.led_count = (uint32_t)std::min(cur.ledCount, (int)FPV_MAX_LEDS);
+    for (uint32_t i = 0; i < f.led_count; i++) {
+        memcpy(f.led_rgb[i], &cur.ledRgb[i * 3], 3);
+        f.led_grid[i][0] = cur.ledXy[i] >> 4;
+        f.led_grid[i][1] = cur.ledXy[i] & 15;
+    }
 #if defined(LIBFPV_KAMIKAZE)
     if (cur.active && L.settings.kamikazeOsd) warheadOsd(f.osd, cur.warhead.state);
     // Betaflight's revision cannot see the cleared grid: count changes here
