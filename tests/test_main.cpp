@@ -731,10 +731,23 @@ void testDynNotch() {
     CHECK(s.armed(), "armed (%s)", s.f.arming_disable_text);
     s.rc.ch[2] = 0.2f;
     s.run(6.0f);  // from a fresh arm: 3 s left the notches short of the noise
+    // the OSD shows the debug values too (row 5)
     std::string row((const char *)&s.f.osd[5 * FPV_OSD_COLS], FPV_OSD_COLS);
     for (char &ch : row) if (ch == 0) ch = ' ';  // empty cells
-    int pre = 0, c[3] = {};
-    CHECK(std::sscanf(row.c_str(), " DBG %d %d %d %d", &pre, &c[0], &c[1], &c[2]) == 4, "OSD debug row: '%s'", row.c_str());
+    int pre = 0, shown[3] = {};
+    CHECK(std::sscanf(row.c_str(), " DBG %d %d %d %d", &pre, &shown[0], &shown[1], &shown[2]) == 4,
+          "OSD debug row: '%s'", row.c_str());
+    // the centres move from step to step: their mean over 2 s
+    double sum[3] = {};
+    const int samples = 40;
+    for (int k = 0; k < samples; k++) {
+        s.run(0.05f);
+        int16_t dv[8] = {};
+        fpv_betaflight_debug(dv);
+        for (int i = 0; i < 3; i++) sum[i] += dv[i + 1];
+    }
+    int c[3];
+    for (int i = 0; i < 3; i++) c[i] = (int)std::lround(sum[i] / samples);
     float motorHz = std::fabs(s.f.motors[0].rpm) / 60;
     const float noise[] = {210, 420, motorHz, 2 * motorHz, 3 * motorHz};
     const int start[3] = {183, 350, 517};  // where the notches start (spread over 100 to 600 Hz)
@@ -745,6 +758,60 @@ void testDynNotch() {
     }
     std::printf("    notches %d %d %d Hz, motor %.0f Hz, frame 210 and 420 Hz\n", c[0], c[1], c[2], motorHz);
     CHECK(moved > 0 && onNoise > 0, "notches at %d %d %d Hz follow the noise (motor %.0f Hz)", c[0], c[1], c[2], motorHz);
+    s.destroy();
+}
+
+// An OSD font folder (WTFOS .bin fonts, then a Betaflight .mcm) draws the
+// OSD instead of the built-in font: the draw commands name its texture, and
+// the texture is its sheet. The built-in atlas stays as it was.
+void testOsdFont() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::path(g_dataDir) / "fonts" / "test";
+    fs::create_directories(dir);
+    std::ofstream(dir / "font_bf.bin", std::ios::binary) << std::string(36 * 54 * 4 * 256, '\xff');
+    std::ofstream(dir / "font_bf_hd.bin", std::ios::binary) << std::string(24 * 36 * 4 * 256, '\xff');
+    Session s;
+    float p[3] = {0, 0, 0};
+    s.spawn(p);
+    s.run(6.0f);  // past the boot logo: OSD characters to draw
+    auto texOf = [&](fpv_osd_style style) {
+        const fpv_draw_data *dd = fpv_osd_draw_data(&s.f, 1280, 720, style);
+        return dd && dd->list_count && dd->lists[0].command_count ? dd->lists[0].commands[0].texture_id : 0;
+    };
+    fpv_texture t{};
+    CHECK(fpv_osd_set_font("test") == FPV_OK, "set font: %s", fpv_last_error());
+    CHECK(std::strcmp(fpv_osd_get_font(), "test") == 0, "font name %s", fpv_osd_get_font());
+    CHECK(texOf(FPV_OSD_STYLE_ANALOG) == FPV_TEXTURE_OSD_FONT_SD, "analog draws the SD font (%llu)",
+          (unsigned long long)texOf(FPV_OSD_STYLE_ANALOG));
+    CHECK(texOf(FPV_OSD_STYLE_HD) == FPV_TEXTURE_OSD_FONT_HD, "HD draws the HD font");
+    CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_SD, &t) == FPV_OK && t.width == 36 && t.height == 54 * 256,
+          "SD sheet %ux%u", t.width, t.height);
+    CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_HD, &t) == FPV_OK && t.width == 24 && t.height == 36 * 256,
+          "HD sheet %ux%u", t.width, t.height);
+    CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT, &t) == FPV_OK && t.width == 384 && t.height == 288,
+          "built-in atlas kept %ux%u", t.width, t.height);
+    CHECK(fpv_osd_set_font("missing") == FPV_ERROR_NOT_FOUND, "missing font must fail");
+    CHECK(fpv_osd_set_font("../test") == FPV_ERROR_INVALID_ARGUMENT, "a path must fail");
+    CHECK(std::strcmp(fpv_osd_get_font(), "test") == 0, "a failed choice keeps the font");
+
+    // a Betaflight .mcm: every glyph white, drawn for the analog grid
+    const fs::path mcm = fs::path(g_dataDir) / "fonts" / "mcm";
+    fs::create_directories(mcm);
+    {
+        std::ofstream f(mcm / "custom.mcm", std::ios::binary);
+        f << "MAX7456\n";
+        for (int i = 0; i < 256 * 64; i++) f << "10101010\n";
+    }
+    CHECK(fpv_osd_set_font("mcm") == FPV_OK, "set .mcm font: %s", fpv_last_error());
+    CHECK(texOf(FPV_OSD_STYLE_ANALOG) == FPV_TEXTURE_OSD_FONT_SD, "analog draws the .mcm");
+    CHECK(texOf(FPV_OSD_STYLE_HD) == FPV_TEXTURE_OSD_FONT, "HD keeps the built-in bold font");
+    CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_SD, &t) == FPV_OK && t.width == 12 * 16 && t.height == 18 * 16 &&
+              t.rgba[3] == 255 && t.rgba[0] == 255,
+          ".mcm sheet %ux%u, first pixel white", t.width, t.height);
+
+    CHECK(fpv_osd_set_font(nullptr) == FPV_OK && fpv_osd_get_font()[0] == 0, "back to built-in");
+    CHECK(texOf(FPV_OSD_STYLE_ANALOG) == FPV_TEXTURE_OSD_FONT, "built-in font drawn again");
+    CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_SD, &t) == FPV_ERROR_NOT_FOUND, "no SD font texture");
     s.destroy();
 }
 
@@ -5481,6 +5548,7 @@ int main(int argc, char **argv) {
         {"led_strip", testLedStrip},
         {"blackbox", testBlackbox},
         {"dyn_notch", testDynNotch},
+        {"osd_font", testOsdFont},
         {"chase_camera", testChaseCamera},
         {"overlay_embedded", testOverlayEmbedded},
         {"overlay_layout", testOverlayLayout},
