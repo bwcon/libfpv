@@ -602,6 +602,13 @@ void testOsdHdCanvas() {
                 past += g != 0 && g != ' ';
             }
         CHECK((past > 0) == (c.cols > FPV_OSD_COLS), "%s: %d characters past column 30", c.preset, past);
+        // libfpv draws the whole canvas: column 45 of 53 lands in the right
+        // fifth of a 16:9 picture
+        const fpv_draw_data *dd = fpv_osd_draw_data(&s.f, 1920, 1080, FPV_OSD_STYLE_HD);
+        int right = 0;
+        for (uint32_t l = 0; dd && l < dd->list_count; l++)
+            for (uint32_t v = 0; v < dd->lists[l].vertex_count; v++) right += dd->lists[l].vertices[v].pos[0] > 1920 * 0.8f;
+        if (c.cols > FPV_OSD_COLS) CHECK(right > 0, "%s: %d vertices in the right fifth", c.preset, right);
         s.destroy();
     }
 }
@@ -2248,7 +2255,7 @@ void testRpmFilter() {
               "motor %d: the notches follow its rpm, %.0f Hz against %.0f", m + 1, on.hz[m], on.rpm[m]);
 
     std::string restore;  // the quad's own values, put back at the end
-    for (const char *name : {"rpm_filter_harmonics", "debug_mode", "dshot_bidir"}) {
+    for (const char *name : {"rpm_filter_harmonics", "dyn_notch_count", "debug_mode", "dshot_bidir"}) {
         std::string got = cli(std::string("get ") + name);
         size_t at = got.find(std::string(name) + " = ");
         if (at != std::string::npos) restore += "set " + got.substr(at, got.find_first_of("\r\n", at) - at) + "\n";
@@ -2256,7 +2263,8 @@ void testRpmFilter() {
     cli("set debug_mode = GYRO_FILTERED\nsave");
     reboot();
     Hover filtered = hover();
-    cli("set rpm_filter_harmonics = 0\nsave");
+    // the dynamic notches off too: they would take out the motor noise as well
+    cli("set rpm_filter_harmonics = 0\nset dyn_notch_count = 0\nsave");
     reboot();
     Hover unfiltered = hover();
     std::printf("    gyro noise at the motors' frequency, hovering on slightly bent props (filtered roll and pitch): "
@@ -3571,7 +3579,9 @@ void testGpsElementsAfterReboot() {
                                      "set osd_gps_sats_pos = 2145\nfeature -TELEMETRY\n", &rep) == FPV_OK,
           "diff import: %s", fpv_last_error());
     fpv_free(rep);
-    s.run(2.0f);
+    // Betaflight turns LED_STRIP on for a new quad and the import's "defaults" turn it off:
+    // a feature change, so a reboot and the boot logo
+    s.run(4.0f);
     CHECK(sats(s.f), "GPS satellites shown after a diff import");
     s.destroy();
 }
