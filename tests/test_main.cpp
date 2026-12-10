@@ -336,6 +336,13 @@ void testOverlayLayout() {
     float p[3] = {0, 0, 0};
     s.spawn(p);
     s.run(0.5f);
+    // the LED strip on, so the LEDs tab opens (greyed out while it is off)
+    {
+        char *o = nullptr;
+        CHECK(fpv_cli_exec("feature LED_STRIP\nled 0 0,0:U:C:4\nled 1 0,0:D:C:4\nsave\n", &o) == FPV_OK,
+              "LED strip on: %s", fpv_last_error());
+        fpv_free(o);
+    }
     struct Display {
         float w, h, scale;
     } const displays[] = {{1280, 720, 1.0f}, {1920, 1080, 1.5f}, {1280, 720, 1.5f}, {800, 600, 1.0f}};
@@ -768,6 +775,44 @@ void testDynNotch() {
     s.destroy();
 }
 
+// A PNG of w x h RGBA pixels, all `px`, stored without compression (the
+// font tests need sheets of a given size, not a small file).
+static std::string pngSolid(uint32_t w, uint32_t h, uint32_t px) {
+    auto crc = [](const std::string &d) {
+        uint32_t c = 0xFFFFFFFFu;
+        for (unsigned char b : d) {
+            c ^= b;
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
+        }
+        return ~c;
+    };
+    auto be = [](uint32_t v) { return std::string{(char)(v >> 24), (char)(v >> 16), (char)(v >> 8), (char)v}; };
+    auto chunk = [&](const char *type, const std::string &data) {
+        std::string t = std::string(type) + data;
+        return be((uint32_t)data.size()) + t + be(crc(t));
+    };
+    std::string raw;
+    for (uint32_t y = 0; y < h; y++) {
+        raw += '\0';  // filter: none
+        for (uint32_t x = 0; x < w; x++) raw += std::string{(char)(px >> 24), (char)(px >> 16), (char)(px >> 8), (char)px};
+    }
+    std::string z = "\x78\x01";  // zlib, stored blocks
+    uint32_t a = 1, b = 0;
+    for (unsigned char c : raw) {
+        a = (a + c) % 65521;
+        b = (b + a) % 65521;
+    }
+    for (size_t at = 0; at < raw.size(); at += 65535) {
+        uint16_t n = (uint16_t)std::min<size_t>(65535, raw.size() - at);
+        z += (char)(at + n == raw.size() ? 1 : 0);
+        z += std::string{(char)(n & 0xFF), (char)(n >> 8), (char)(~n & 0xFF), (char)((uint16_t)~n >> 8)};
+        z += raw.substr(at, n);
+    }
+    z += be((b << 16) | a);
+    std::string ihdr = be(w) + be(h) + std::string{8, 6, 0, 0, 0};  // 8-bit RGBA
+    return std::string("\x89PNG\r\n\x1a\n", 8) + chunk("IHDR", ihdr) + chunk("IDAT", z) + chunk("IEND", "");
+}
+
 // An OSD font folder (WTFOS .bin fonts, then a Betaflight .mcm) draws the
 // OSD instead of the built-in font: the draw commands name its texture, and
 // the texture is its sheet. The built-in atlas stays as it was.
@@ -815,6 +860,32 @@ void testOsdFont() {
     CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_SD, &t) == FPV_OK && t.width == 12 * 16 && t.height == 18 * 16 &&
               t.rgba[3] == 255 && t.rgba[0] == 255,
           ".mcm sheet %ux%u, first pixel white", t.width, t.height);
+
+    // Betaflight's own fonts, shipped: one draws both looks
+    CHECK(fpv_osd_set_font("clarity") == FPV_OK, "shipped clarity: %s", fpv_last_error());
+    CHECK(texOf(FPV_OSD_STYLE_ANALOG) == FPV_TEXTURE_OSD_FONT_SD && texOf(FPV_OSD_STYLE_HD) == FPV_TEXTURE_OSD_FONT_HD,
+          "clarity draws both looks");
+    CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_HD, &t) == FPV_OK && t.width == 12 * 16 && t.height == 18 * 16,
+          "clarity sheet %ux%u", t.width, t.height);
+    CHECK(fpv_osd_set_font("sneaky") == FPV_ERROR_NOT_FOUND, "not a shipped font nor a folder");
+
+    // msp-osd 0.12+ (WTFOS) and Walksnail PNG fonts: 256 glyphs one per row,
+    // colour pages side by side; font_<fc>.png / font_<fc>_hd.png, *_36 / *_24
+    struct Png {
+        const char *folder, *sd, *hd;
+    } pngs[] = {{"msposd", "font_btfl.png", "font_btfl_hd.png"}, {"walksnail", "WS_BF_36.png", "WS_BF_24.png"}};
+    for (const Png &pk : pngs) {
+        const fs::path d = fs::path(g_dataDir) / "fonts" / pk.folder;
+        fs::create_directories(d);
+        std::ofstream(d / pk.sd, std::ios::binary) << pngSolid(36 * 4, 54 * 256, 0xFFFFFFFFu);  // 4 colour pages
+        std::ofstream(d / pk.hd, std::ios::binary) << pngSolid(24, 36 * 256, 0xFFFFFFFFu);
+        CHECK(fpv_osd_set_font(pk.folder) == FPV_OK, "%s: %s", pk.folder, fpv_last_error());
+        CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_SD, &t) == FPV_OK && t.width == 144 && t.height == 54 * 256,
+              "%s SD sheet %ux%u", pk.folder, t.width, t.height);
+        CHECK(fpv_texture_get(FPV_TEXTURE_OSD_FONT_HD, &t) == FPV_OK && t.width == 24 && t.height == 36 * 256,
+              "%s HD sheet %ux%u", pk.folder, t.width, t.height);
+        CHECK(texOf(FPV_OSD_STYLE_ANALOG) == FPV_TEXTURE_OSD_FONT_SD, "%s draws the analog grid", pk.folder);
+    }
 
     CHECK(fpv_osd_set_font(nullptr) == FPV_OK && fpv_osd_get_font()[0] == 0, "back to built-in");
     CHECK(texOf(FPV_OSD_STYLE_ANALOG) == FPV_TEXTURE_OSD_FONT, "built-in font drawn again");

@@ -75,6 +75,7 @@ private:
     void tabOsd();
     void osdFontPicker();
     void tabLeds();
+    void ledStripSection();
     void readLeds();
     void tabImport();
     void tabCamera();
@@ -156,7 +157,7 @@ private:
     // second; top is every even LED, bottom every odd one (-1: mixed)
     struct LedState {
         double readAt = -1;
-        bool on = false, autoApplied = false, same = true, sameRead = false;
+        bool on = false, same = true, sameRead = false;
         int top = -1, bottom = -1;
         std::vector<std::string> leds;  // each configured LED's "x,y:dirs:functions"
         std::string error;

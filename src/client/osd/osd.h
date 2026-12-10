@@ -36,6 +36,9 @@ public:
     // the analog grid, its HD font the HD look and canvas; a missing one
     // keeps the built-in font. False (nothing changes) when it has none.
     bool loadPackage(const std::string &dirUtf8, std::string &error);
+    // One of Betaflight's own fonts that libfpv ships (shippedOsdFonts), for
+    // both looks. False (nothing changes) when there is no such font.
+    bool loadShipped(const std::string &name, std::string &error);
     void clearPackage();
     // The loaded sheet for the analog (false) or HD (true) look, or null.
     const Sheet *sheet(bool hd) const {
@@ -108,6 +111,9 @@ bool parseMcmFont(const char *text, size_t size, std::vector<uint8_t> &rgba, int
 // WTFOS raw RGBA .bin (36 x 54 or 24 x 36 glyphs) or a Betaflight .mcm.
 // Exposed for the tests.
 enum class FontFile { Png, WtfosBin, Mcm };
+// The names of Betaflight Configurator's fonts libfpv ships (assets/fonts,
+// betaflight-<name>.mcm), "default" first.
+std::vector<std::string> shippedOsdFonts();
 bool loadFontSheet(const std::string &bytes, FontFile kind, OsdRenderer::Sheet &out, std::string &error);
 
 }  // namespace fpv

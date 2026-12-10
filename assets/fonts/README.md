@@ -4,6 +4,12 @@
 Betaflight Configurator (`resources/osd/2/default.mcm` and `bold.mcm`,
 commit `3afbb0e`, GPL-3.0): https://github.com/betaflight/betaflight-configurator
 
+The other `betaflight-<name>.mcm` files are the rest of that folder, copied
+unmodified at commit `9cdacaf` (GPL-3.0): `betaflight`, `clarity`, `digital`,
+`extra_large`, `impact`, `impact_mini`, `large`, `vision` and `FBsmallone`
+(renamed to lower case). They are the fonts the Configurator's Font Manager
+offers, and the ones the overlay's OSD tab lists (`fpv_osd_set_font`).
+
 MAX7456 `.mcm` format: a `MAX7456` header line, then 256 glyphs × 64 lines.
 Each line is one byte written as 8 binary digits. Each glyph is 12×18
 pixels at 2 bits per pixel: `00` black, `10` white, `01`/`11`

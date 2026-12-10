@@ -1333,6 +1333,8 @@ void Overlay::tabDrone() {
                        L.presetDir.c_str());
 #endif
 
+    ledStripSection();
+
     sectionTitle("Simulation");
     // cheats off: shown as they are in effect, and locked
     bool locked = cheatsLocked();
@@ -1726,31 +1728,34 @@ void Overlay::tabTuning() {
     ImGui::TextDisabled("Full PID and filter control: Betaflight Configurator (see its tab).");
 }
 
-// The font folders in <data_dir>/fonts (fpv_osd_set_font): goggle fonts
-// (DJI O3 PNG, WTFOS .bin) or a Betaflight .mcm, as they go on an SD card.
+// Betaflight's own fonts, as its Configurator's Font Manager offers them
+// (fpv_osd_set_font). A game may set a font of its own, from a folder in
+// <data_dir>/fonts; it shows here by name but is not offered.
 void Overlay::osdFontPicker() {
-    namespace fs = std::filesystem;
     Lib &L = lib();
-    const fs::path root = pathFromUtf8(L.dataDir) / "fonts";
     std::vector<std::string> names{""};
-    std::error_code ec;
-    for (auto &e : fs::directory_iterator(root, ec))
-        if (e.is_directory(ec)) names.push_back(pathToUtf8(e.path().filename()));
-    std::sort(names.begin() + 1, names.end());
-    auto label = [](const std::string &n) { return n.empty() ? std::string("Built-in") : n; };
-    int cur = (int)(std::find(names.begin(), names.end(), L.settings.osdFont) - names.begin());
+    for (auto &n : shippedOsdFonts()) names.push_back(n);
+    auto label = [](const std::string &n) {
+        if (n.empty()) return std::string("Built-in (default, HD bold)");
+        std::string t = n;
+        std::replace(t.begin(), t.end(), '_', ' ');
+        t[0] = (char)std::toupper((unsigned char)t[0]);
+        return t;
+    };
+    const std::string &cur = L.settings.osdFont;
+    const bool shipped = std::find(names.begin(), names.end(), cur) != names.end();
     auto choose = [&](const std::string &n) {
         if (fpv_osd_set_font(n.c_str()) != FPV_OK) m_status = std::string("Font: ") + fpv_last_error();
     };
-    int pick = ui::comboPick("Font", (int)names.size(), cur < (int)names.size() ? cur : 0);
+    int at = (int)(std::find(names.begin(), names.end(), cur) - names.begin());
+    int pick = ui::comboPick("Font", (int)names.size(), shipped ? at : -1);
     if (pick >= 0) choose(names[pick]);
-    if (ui::beginCombo("Font", label(L.settings.osdFont).c_str())) {
+    if (ui::beginCombo("Font", shipped ? label(cur).c_str() : (cur + " (the game's)").c_str())) {
         for (auto &n : names)
-            if (ui::selectable(label(n).c_str(), n == L.settings.osdFont)) choose(n);
+            if (ui::selectable(label(n).c_str(), n == cur)) choose(n);
         ImGui::EndCombo();
     }
-    ImGui::TextDisabled("Put a font folder from your goggles' SD card (DJI O3 PNG sheets, WTFOS font_bf.bin) "
-                        "or a folder with a Betaflight .mcm in %s.", pathToUtf8(root).c_str());
+    ImGui::TextDisabled("Betaflight's fonts, as its Configurator offers them.");
 }
 
 void Overlay::tabOsd() {
@@ -2042,6 +2047,30 @@ void Overlay::readLeds() {
     m_led.sameRead = true;
 }
 
+// Betaflight's LED_STRIP feature (its Configuration tab's "LED_STRIP"):
+// on, the LEDs tab opens; a strip with no LED set up yet gets the default
+// layout in the game's colour.
+void Overlay::ledStripSection() {
+    Lib &L = lib();
+    sectionTitle("LED strip");
+    if (wallSeconds() - m_led.readAt > 1.0) readLeds();
+    const bool armed = L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED);
+    bool on = m_led.on;
+    ImGui::BeginDisabled(armed);
+    if (ui::checkbox("LED strip", &on)) {
+        std::string s = on ? "feature LED_STRIP\n" : "feature -LED_STRIP\n";
+        if (on && m_led.leds.empty()) s = defaultLedLayout(L.ledDefaultColor, L.ledDefaultColor) + s;
+        char *out = nullptr;
+        if (fpv_cli_exec((s + "save\n").c_str(), &out) != FPV_OK) m_led.error = fpv_last_error();
+        fpv_free(out);
+        L.server->reboot();  // Betaflight sets its features up at boot
+        readLeds();
+    }
+    ImGui::EndDisabled();
+    ImGui::TextDisabled(armed ? "Disarm to turn it on or off: Betaflight restarts."
+                              : "Betaflight's LED_STRIP feature. On, the LEDs tab sets the colours.");
+}
+
 void Overlay::tabLeds() {
     Lib &L = lib();
     if (wallSeconds() - m_led.readAt > 1.0) readLeds();
@@ -2051,17 +2080,6 @@ void Overlay::tabLeds() {
         fpv_free(out);
         readLeds();
     };
-    // a new pilot gets the default strip, in the game's colour and on
-    if (m_led.error.empty() && m_led.leds.empty() && !m_led.autoApplied) {
-        m_led.autoApplied = true;
-        run(defaultLedLayout(L.ledDefaultColor, L.ledDefaultColor) + "feature LED_STRIP\nsave\n");
-    }
-    const bool armed = L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED);
-    bool on = m_led.on;
-    ImGui::BeginDisabled(armed);
-    if (ui::checkbox("LEDs on", &on)) run(on ? "feature LED_STRIP\nsave\n" : "feature -LED_STRIP\nsave\n");
-    ImGui::EndDisabled();
-    if (armed) ImGui::TextDisabled("Disarm to turn them on or off: Betaflight restarts.");
     // one list per group (parity: -1 every LED, 0 top, 1 bottom)
     auto colorList = [&](const char *label, int color, int parity) {
         if (m_led.leds.empty()) color = L.ledDefaultColor;
@@ -2096,11 +2114,10 @@ void Overlay::tabLeds() {
     }
     ImGui::TextDisabled("8 LEDs, two per arm (top and bottom)");
     if (m_led.top == m_led.bottom)
-        ImGui::Text("%d LEDs configured, %s, colour %s", (int)m_led.leds.size(), m_led.on ? "on" : "off",
-                    ledColorName(m_led.top));
+        ImGui::Text("%d LEDs configured, colour %s", (int)m_led.leds.size(), ledColorName(m_led.top));
     else
-        ImGui::Text("%d LEDs configured, %s, top %s, bottom %s", (int)m_led.leds.size(), m_led.on ? "on" : "off",
-                    ledColorName(m_led.top), ledColorName(m_led.bottom));
+        ImGui::Text("%d LEDs configured, top %s, bottom %s", (int)m_led.leds.size(), ledColorName(m_led.top),
+                    ledColorName(m_led.bottom));
     if (!m_led.error.empty()) ImGui::TextColored(ImVec4(1, 0.5f, 0.3f, 1), "%s", m_led.error.c_str());
     ImGui::TextWrapped("For a custom layout, functions or overlays, use the LED Strip tab in Betaflight "
                        "Configurator. Top is every even LED (0, 2, 4...), bottom every odd one; with \"Same for "
@@ -3259,20 +3276,33 @@ void Overlay::buildUi() {
                                      {"About", &Overlay::tabAbout}};
             constexpr int n = (int)std::size(tabs);
             m_tabCount = n;
+            // The LEDs tab is greyed out while Betaflight's LED_STRIP feature
+            // is off, as the Configurator hides its LED Strip tab
+            if (wallSeconds() - m_led.readAt > 1.0) readLeds();
+            auto enabled = [&](TabFn fn) { return fn != &Overlay::tabLeds || m_led.on; };
+            if (!enabled(m_tab) && !m_requestTab) m_requestTab = &Overlay::tabDrone;
             // Ctrl+Page Down / Up: the next or previous tab
             if (m_tabStep && !m_requestTab) {
                 int cur = 0;
                 for (int i = 0; i < n; i++)
                     if (tabs[i].fn == m_tab) cur = i;
-                m_requestTab = tabs[((cur + m_tabStep) % n + n) % n].fn;
+                int next = ((cur + m_tabStep) % n + n) % n;
+                if (!enabled(tabs[next].fn)) next = ((next + m_tabStep) % n + n) % n;
+                m_requestTab = tabs[next].fn;
             }
             m_tabStep = 0;
             // a tab may ask for another one while it draws: kept for the next frame
             TabFn request = m_requestTab;
             m_requestTab = nullptr;
             for (const Tab &t : tabs) {
-                ImGuiTabItemFlags fl = request == t.fn ? ImGuiTabItemFlags_SetSelected : 0;
-                if (ImGui::BeginTabItem(t.name, nullptr, fl)) {
+                const bool off = !enabled(t.fn);
+                ImGuiTabItemFlags fl = request == t.fn && !off ? ImGuiTabItemFlags_SetSelected : 0;
+                ImGui::BeginDisabled(off);
+                const bool shown = ImGui::BeginTabItem(t.name, nullptr, fl);
+                ImGui::EndDisabled();
+                if (off && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("Turn the LED strip on in the Drone tab");
+                if (shown) {
                     if (m_tab != t.fn) m_tabFrames = 0;
                     m_tab = t.fn;
                     m_tabName = t.name;

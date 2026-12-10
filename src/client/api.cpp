@@ -695,7 +695,10 @@ FPV_API fpv_result fpv_global_init(const fpv_global_config *cfgIn) {
     loadSettings();
     if (!L.settings.osdFont.empty()) {
         std::string fontErr;
-        if (!osdRenderer().loadPackage(pathToUtf8(root / "fonts" / pathFromUtf8(L.settings.osdFont)), fontErr))
+        const std::vector<std::string> shipped = shippedOsdFonts();
+        const bool isShipped = std::find(shipped.begin(), shipped.end(), L.settings.osdFont) != shipped.end();
+        if (isShipped ? !osdRenderer().loadShipped(L.settings.osdFont, fontErr)
+                      : !osdRenderer().loadPackage(pathToUtf8(root / "fonts" / pathFromUtf8(L.settings.osdFont)), fontErr))
             FPV_LOGW("OSD font: %s (the built-in font is used)", fontErr.c_str());
     }
     for (auto &kv : L.settings.controlKeys) L.input.setControlKey(kv.first, kv.second);

@@ -121,9 +121,10 @@ bool OsdRenderer::loadPackage(const std::string &dirUtf8, std::string &error) {
         return false;
     }
     // Best file for each look: for HD the O3 sheet (DJI's HD goggles), then
-    // WTFOS HD, then the generic HD sheet; for analog the SD sheet, then
-    // WTFOS SD, then a Betaflight .mcm.
-    fs::path hd[3], sd[3];
+    // msp-osd's (WTFOS 0.12+) font_<fc>_hd.png, Walksnail's *_24.png, the
+    // older WTFOS .bin, the generic HD sheet; for analog the SD sheet, then
+    // font_<fc>.png, *_36.png, the older .bin, a Betaflight .mcm.
+    fs::path hd[5], sd[5];
     for (const auto &e : fs::directory_iterator(dir, ec)) {
         if (!e.is_regular_file(ec)) continue;
         std::string n = pathToUtf8(e.path().filename());
@@ -132,15 +133,20 @@ bool OsdRenderer::loadPackage(const std::string &dirUtf8, std::string &error) {
             size_t k = std::strlen(x);
             return n.size() >= k && n.compare(n.size() - k, k, x) == 0;
         };
+        const bool msp = n.rfind("font", 0) == 0 && ends(".png");  // font.png, font_btfl.png, font_btfl_hd.png
         if (ends("_o3.png")) hd[0] = e.path();
-        else if (n == "font_bf_hd.bin") hd[1] = e.path();
-        else if (ends("_hd.png")) hd[2] = e.path();
+        else if (msp && ends("_hd.png")) hd[1] = e.path();
+        else if (ends("_24.png")) hd[2] = e.path();
+        else if (n == "font_bf_hd.bin") hd[3] = e.path();
+        else if (ends("_hd.png")) hd[4] = e.path();
         else if (ends("_sd.png")) sd[0] = e.path();
-        else if (n == "font_bf.bin") sd[1] = e.path();
-        else if (ends(".mcm")) sd[2] = e.path();
+        else if (msp) sd[1] = e.path();
+        else if (ends("_36.png")) sd[2] = e.path();
+        else if (n == "font_bf.bin") sd[3] = e.path();
+        else if (ends(".mcm")) sd[4] = e.path();
     }
     auto load = [&](const fs::path *candidates, Sheet &out) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 5; i++) {
             std::string bytes, err;
             if (candidates[i].empty() || !readTextFile(candidates[i], bytes)) continue;
             std::string ext = pathToUtf8(candidates[i].extension());
@@ -154,7 +160,8 @@ bool OsdRenderer::loadPackage(const std::string &dirUtf8, std::string &error) {
     Sheet newHd, newSd;
     bool anyHd = load(hd, newHd), anySd = load(sd, newSd);
     if (!anyHd && !anySd) {
-        error = "no usable OSD font (*_SD.png, *_HD.png, *_O3.png, font_bf.bin, font_bf_hd.bin, *.mcm) in " + dirUtf8;
+        error = "no usable OSD font (font_<fc>.png, font_<fc>_hd.png, *_24.png, *_36.png, *_SD.png, *_HD.png, *_O3.png, "
+                "font_bf.bin, font_bf_hd.bin, *.mcm) in " + dirUtf8;
         return false;
     }
     m_hd = std::move(newHd);
@@ -163,6 +170,36 @@ bool OsdRenderer::loadPackage(const std::string &dirUtf8, std::string &error) {
     m_data = nullptr;
     FPV_LOGI("OSD font %s: HD %dx%d, SD %dx%d glyphs", dirUtf8.c_str(), m_hd.glyphW, m_hd.glyphH, m_sd.glyphW,
              m_sd.glyphH);
+    return true;
+}
+
+// A shipped font's .mcm text: embedded, or in the split build's font folder.
+static bool shippedFontText(const std::string &file, std::string &text);
+
+std::vector<std::string> shippedOsdFonts() {
+    static const char *const names[] = {"default", "bold",    "betaflight", "clarity",    "digital",   "extra_large",
+                                        "impact",  "impact_mini", "large",   "vision",     "fbsmallone"};
+    std::vector<std::string> out;
+    for (const char *n : names) {
+        std::string text;
+        if (shippedFontText(std::string("betaflight-") + n + ".mcm", text)) out.push_back(n);
+    }
+    return out;
+}
+
+bool OsdRenderer::loadShipped(const std::string &name, std::string &error) {
+    std::string text;
+    if (name.find_first_of("/\\.") != std::string::npos || !shippedFontText("betaflight-" + name + ".mcm", text)) {
+        error = "no shipped Betaflight font \"" + name + "\"";
+        return false;
+    }
+    Sheet s;
+    if (!loadFontSheet(text, FontFile::Mcm, s, error)) return false;
+    m_sd = s;
+    m_hd = std::move(s);
+    m_sheetRevision++;
+    m_data = nullptr;
+    FPV_LOGI("OSD font: Betaflight's %s", name.c_str());
     return true;
 }
 
@@ -200,6 +237,19 @@ static std::string fontDirectory() {
     return splitBuildPath("libfpv-fonts");
 }
 #endif
+
+static bool shippedFontText(const std::string &file, std::string &text) {
+#if defined(LIBFPV_FONTS_EXTERNAL)
+    return readTextFile(pathFromUtf8(fontDirectory()) / file, text);
+#else
+    for (size_t i = 0; i < kEmbeddedFontsCount; i++)
+        if (file == kEmbeddedFonts[i].path) {
+            text.assign((const char *)kEmbeddedFonts[i].data, kEmbeddedFonts[i].size);
+            return true;
+        }
+    return false;
+#endif
+}
 
 OsdRenderer::OsdRenderer() {
     m_atlas.assign((size_t)kAtlasW * kAtlasH * 4, 0);

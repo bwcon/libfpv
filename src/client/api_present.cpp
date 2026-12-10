@@ -300,10 +300,14 @@ FPV_API fpv_result fpv_osd_set_font(const char *name) {
         osdRenderer().clearPackage();
     } else {
         if (n.find_first_of("/\\") != std::string::npos || n == "." || n == "..")
-            return setError(FPV_ERROR_INVALID_ARGUMENT, "font name is a folder name in <data_dir>/fonts");
+            return setError(FPV_ERROR_INVALID_ARGUMENT, "font name is a shipped font or a folder name in <data_dir>/fonts");
         std::string err;
-        if (!osdRenderer().loadPackage(pathToUtf8(pathFromUtf8(L.dataDir) / "fonts" / pathFromUtf8(n)), err))
+        const std::vector<std::string> shipped = shippedOsdFonts();
+        if (std::find(shipped.begin(), shipped.end(), n) != shipped.end()) {
+            if (!osdRenderer().loadShipped(n, err)) return setError(FPV_ERROR_NOT_FOUND, "%s", err.c_str());
+        } else if (!osdRenderer().loadPackage(pathToUtf8(pathFromUtf8(L.dataDir) / "fonts" / pathFromUtf8(n)), err)) {
             return setError(FPV_ERROR_NOT_FOUND, "%s", err.c_str());
+        }
     }
     L.settings.osdFont = n;
     saveSettings();
