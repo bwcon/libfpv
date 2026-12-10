@@ -567,6 +567,9 @@ typedef struct fpv_impact {
 #define FPV_MAX_IMPACTS 16
 #define FPV_OSD_ROWS 16
 #define FPV_OSD_COLS 30
+/* The largest OSD canvas: Betaflight's HD one (vcd_video_system = HD). */
+#define FPV_OSD_MAX_ROWS 20
+#define FPV_OSD_MAX_COLS 53
 #if defined(LIBFPV_KAMIKAZE)
 /* AETR + AUX1..AUX8 (AUX7 bomb arm, AUX8 explode) */
 #define FPV_CHANNEL_COUNT 12
@@ -750,6 +753,16 @@ typedef struct fpv_frame {
     /* What the goggles show: the optional video feed post-process
      * (fpv_video_feed above). */
     fpv_video_feed video_feed;
+
+    /* Betaflight's OSD canvas, as on a real quad: 53 x 20 (vcd_video_system
+     * HD) when the quad preset's video system is digital, else 30 x 16. osd_canvas holds osd_canvas_rows rows
+     * of osd_canvas_cols characters, row major. `osd` above keeps the top-left
+     * 30 x 16 of it. libfpv draws only that part (fpv_osd_draw_data); a host
+     * that shows the HD canvas draws osd_canvas itself. 0 rows from a libfpv
+     * older than these fields (check struct_size). */
+    uint32_t osd_canvas_rows;
+    uint32_t osd_canvas_cols;
+    uint8_t osd_canvas[FPV_OSD_MAX_ROWS * FPV_OSD_MAX_COLS];
 } fpv_frame;
 
 enum fpv_cargo_flags {

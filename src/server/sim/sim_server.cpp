@@ -291,7 +291,8 @@ static std::map<std::string, std::string> settingValues(const std::string &text)
 }
 
 // Betaflight's video system follows the quad's camera, as on a real flight
-// controller set up for it: NTSC shows 13 OSD rows (SimITL patch 0019), and
+// controller set up for it: digital video has the HD canvas (SimITL patch
+// 0033), NTSC shows 13 OSD rows (SimITL patch 0019), and
 // Betaflight moves elements below the last row up to it at boot. libfpv's
 // own default layout follows it too, and the aspect the camera is shown at
 // (4:3 or 3:2): a layout still exactly one of libfpv's defaults is swapped
@@ -299,8 +300,17 @@ static std::map<std::string, std::string> settingValues(const std::string &text)
 bool SimServer::syncVideoSystem(const DronePreset &p) {
     bool ntsc = presetNtsc(p), wide = presetOsdWide(p);
     const char *want = ntsc ? "NTSC" : "PAL";
+    const std::string system = cliRun("get vcd_video_system");
+    // a digital video system (its goggles) has Betaflight's 53 x 20 HD
+    // canvas; the player's layout is kept, so it shows on any host
+    if (p.vtx.digital) {
+        if (system.find("= HD") != std::string::npos) return false;
+        FPV_LOGI("Betaflight video system: HD (digital video)");
+        cliRun("set vcd_video_system = HD\nsave noreboot");
+        return true;
+    }
     std::string script;
-    if (cliRun("get vcd_video_system").find(std::string("= ") + want) == std::string::npos)
+    if (system.find(std::string("= ") + want) == std::string::npos)
         script += std::string("set vcd_video_system = ") + want + "\n";
 
     // every default layout sets the same elements: one `get` reads them all

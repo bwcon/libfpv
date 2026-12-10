@@ -572,6 +572,40 @@ void testOsdStyle() {
     fpv_osd_set_style(before);
 }
 
+// A quad with digital video gets Betaflight's 53 x 20 HD canvas (its
+// vcd_video_system follows the preset, as NTSC and PAL do): elements can sit
+// past the analog grid's 30 columns, and the frame carries the whole canvas
+// for a host that draws it. An analog quad is back on 30 x 16.
+void testOsdHdCanvas() {
+    // battery voltage at column 45, row 2: OSD_POS with the HD column bit, visible
+    const int col = 45, row = 2, pos = (col & 31) | ((col << 5) & 0x400) | (row << 5) | 0x800;
+    struct Case {
+        const char *preset;
+        uint32_t cols, rows;
+    } cases[] = {{"propeater-5", 53, 20}, {"freestyler-5", 30, 16}};
+    for (const Case &c : cases) {
+        Session s;
+        float p[3] = {0, 0, 0};
+        s.spawn(p, c.preset);
+        char cmd[96];
+        std::snprintf(cmd, sizeof cmd, "set osd_vbat_pos = %d\nsave noreboot\n", pos);
+        char *o = nullptr;
+        CHECK(fpv_cli_exec(cmd, &o) == FPV_OK, "%s: set osd_vbat_pos: %s", c.preset, o ? o : fpv_last_error());
+        fpv_free(o);
+        s.run(6.0f);  // past the 4 s boot logo pause after the video system's reboot
+        CHECK(s.f.osd_canvas_cols == c.cols && s.f.osd_canvas_rows == c.rows, "%s: canvas %ux%u, want %ux%u",
+              c.preset, s.f.osd_canvas_cols, s.f.osd_canvas_rows, c.cols, c.rows);
+        int past = 0;
+        for (uint32_t r = 0; r < s.f.osd_canvas_rows; r++)
+            for (uint32_t k = FPV_OSD_COLS; k < s.f.osd_canvas_cols; k++) {
+                uint8_t g = s.f.osd_canvas[r * s.f.osd_canvas_cols + k];
+                past += g != 0 && g != ' ';
+            }
+        CHECK((past > 0) == (c.cols > FPV_OSD_COLS), "%s: %d characters past column 30", c.preset, past);
+        s.destroy();
+    }
+}
+
 void testArmDisarm() {
     Host h(fpv_coords_preset(FPV_COORDS_Y_UP_RIGHT_HANDED, 1));
     loadWorld(makeLevel(h, 100, 0));
@@ -5251,6 +5285,7 @@ int main(int argc, char **argv) {
         {"replace_props", testReplaceProps},
         {"camera_fov", testCameraFov},
         {"osd_style", testOsdStyle},
+        {"osd_hd_canvas", testOsdHdCanvas},
         {"chase_camera", testChaseCamera},
         {"overlay_embedded", testOverlayEmbedded},
         {"overlay_layout", testOverlayLayout},

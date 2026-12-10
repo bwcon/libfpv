@@ -776,7 +776,13 @@ extern "C" FPV_API fpv_result fpv_drone_tick(fpv_drone *d, float frameDt, fpv_fr
         updateHintTimers(cur, f, rcLost || pictureGone, frameDt);
     }
 
-    memcpy(f.osd, cur.osd.data(), sizeof(f.osd));
+    f.osd_canvas_rows = cur.osdRows;
+    f.osd_canvas_cols = cur.osdCols;
+    memcpy(f.osd_canvas, cur.osd.data(), sizeof(f.osd_canvas));
+    memset(f.osd, 0, sizeof(f.osd));  // the top-left 30 x 16, which libfpv draws
+    for (uint32_t r = 0; r < FPV_OSD_ROWS && r < f.osd_canvas_rows; r++)
+        for (uint32_t c = 0; c < FPV_OSD_COLS && c < f.osd_canvas_cols; c++)
+            f.osd[r * FPV_OSD_COLS + c] = f.osd_canvas[r * f.osd_canvas_cols + c];
     f.osd_revision = cur.osdRevision;
 #if defined(LIBFPV_KAMIKAZE)
     if (cur.active && L.settings.kamikazeOsd) warheadOsd(f.osd, cur.warhead.state);
