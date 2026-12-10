@@ -1,0 +1,13 @@
+diff --git a/extern/betaflightext/src/main/target/simITL/target.h b/extern/betaflightext/src/main/target/simITL/target.h
+index a612750..0306806 100644
+--- a/extern/betaflightext/src/main/target/simITL/target.h
++++ b/extern/betaflightext/src/main/target/simITL/target.h
+@@ -127,6 +127,8 @@ extern char* EEPROM_FILENAME;
+ #undef USE_DSHOT_TELEMETRY_STATS
+ #define USE_DYN_IDLE
+ #define USE_RPM_FILTER
++// the dynamic notch follows the simulated frame and motor noise
++#define USE_DYN_NOTCH_FILTER
+ 
+ #define USE_RC_SMOOTHING_FILTER
+ #define USE_BATTERY_VOLTAGE_SAG_COMPENSATION

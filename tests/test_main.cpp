@@ -694,6 +694,53 @@ void testBlackbox() {
     cli("set blackbox_device = NONE");
 }
 
+// The value of a numeric Betaflight setting, or -1.
+static int cliNum(const char *name) {
+    char cmd[64], *o = nullptr;
+    std::snprintf(cmd, sizeof cmd, "get %s\n", name);
+    fpv_cli_exec(cmd, &o);
+    std::string out = o ? o : "";
+    fpv_free(o);
+    size_t at = out.find(" = ");
+    return at == std::string::npos ? -1 : std::atoi(out.c_str() + at + 3);
+}
+
+// Betaflight's dynamic notch finds the simulated gyro noise: its centre
+// frequencies (debug mode FFT_FREQ, read from the OSD debug element) move to
+// the frame harmonic or a motor harmonic.
+void testDynNotch() {
+    CHECK(cliNum("dyn_notch_count") == 3, "dyn_notch_count: %d", cliNum("dyn_notch_count"));
+    Session s;
+    float p[3] = {0, 0, 0};
+    s.spawn(p);  // freestyler-5: frame harmonics at 210 and 420 Hz
+    s.run(0.3f);
+    char *o = nullptr;
+    // debug_mode applies at boot: the save reboots Betaflight. DBG on row 5.
+    CHECK(fpv_cli_exec("set debug_mode = FFT_FREQ\nset osd_debug_pos = 2209\nsave\n", &o) == FPV_OK, "debug: %s",
+          fpv_last_error());
+    fpv_free(o);
+    s.run(0.3f);
+    s.arm();
+    CHECK(s.armed(), "armed (%s)", s.f.arming_disable_text);
+    s.rc.ch[2] = 0.2f;
+    s.run(6.0f);  // from a fresh arm: 3 s left the notches short of the noise
+    std::string row((const char *)&s.f.osd[5 * FPV_OSD_COLS], FPV_OSD_COLS);
+    for (char &ch : row) if (ch == 0) ch = ' ';  // empty cells
+    int pre = 0, c[3] = {};
+    CHECK(std::sscanf(row.c_str(), " DBG %d %d %d %d", &pre, &c[0], &c[1], &c[2]) == 4, "OSD debug row: '%s'", row.c_str());
+    float motorHz = std::fabs(s.f.motors[0].rpm) / 60;
+    const float noise[] = {210, 420, motorHz, 2 * motorHz, 3 * motorHz};
+    const int start[3] = {183, 350, 517};  // where the notches start (spread over 100 to 600 Hz)
+    int onNoise = 0, moved = 0;
+    for (int i = 0; i < 3; i++) {
+        moved += std::abs(c[i] - start[i]) > 10;
+        for (float n : noise) onNoise += std::fabs(c[i] - n) < 0.1f * n ? 1 : 0;
+    }
+    std::printf("    notches %d %d %d Hz, motor %.0f Hz, frame 210 and 420 Hz\n", c[0], c[1], c[2], motorHz);
+    CHECK(moved > 0 && onNoise > 0, "notches at %d %d %d Hz follow the noise (motor %.0f Hz)", c[0], c[1], c[2], motorHz);
+    s.destroy();
+}
+
 void testArmDisarm() {
     Host h(fpv_coords_preset(FPV_COORDS_Y_UP_RIGHT_HANDED, 1));
     loadWorld(makeLevel(h, 100, 0));
@@ -5423,6 +5470,7 @@ int main(int argc, char **argv) {
         {"osd_hd_canvas", testOsdHdCanvas},
         {"led_strip", testLedStrip},
         {"blackbox", testBlackbox},
+        {"dyn_notch", testDynNotch},
         {"chase_camera", testChaseCamera},
         {"overlay_embedded", testOverlayEmbedded},
         {"overlay_layout", testOverlayLayout},

@@ -106,6 +106,7 @@ set(BF_MAIN_SOURCES
   common/sensor_alignment.c common/bitarray.c common/printf.c
   common/printf_serial.c common/time.c common/typeconversion.c
   common/encoding.c common/vector.c common/gps_conversion.c common/colorconversion.c
+  common/sdft.c
   config/config.c config/feature.c config/config_streamer.c
   config/config_eeprom.c config/simplified_tuning.c
   drivers/accgyro/accgyro_virtual.c drivers/accgyro/gyro_sync.c
@@ -127,7 +128,8 @@ set(BF_MAIN_SOURCES
   flight/failsafe.c flight/mixer.c flight/mixer_init.c
   flight/mixer_tricopter.c flight/servos.c flight/servos_tricopter.c
   flight/imu.c flight/pid.c flight/pid_init.c flight/position.c
-  flight/rpm_filter.c drivers/dshot_command.c
+  flight/rpm_filter.c
+  flight/dyn_notch_filter.c drivers/dshot_command.c
   flight/gps_rescue_multirotor.c flight/autopilot_multirotor.c
   io/beeper.c io/statusindicator.c io/rcdevice_cam.c io/rcdevice.c io/gps.c
   io/displayport_msp.c io/serial_resource.c io/gps_virtual.c io/ledstrip.c

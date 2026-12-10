@@ -177,6 +177,7 @@ int bfb_cli_run(const char *script, char **output)
         initRcProcessing();          /* rates_type and the rates */
         pidInit(currentPidProfile);  /* PIDs, angle_limit, D-term filters */
         gyroInitFilters();           /* gyro filters (simplified tuning) */
+        debugMode = systemConfig()->debug_mode; /* what the debug values show */
     }
 #ifdef USE_OSD
     /* a real CLI "save" reboots, which rebuilds the list of OSD elements to
