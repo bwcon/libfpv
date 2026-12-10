@@ -94,6 +94,12 @@ int bfb_gps_running(void);
  * does not have that way yet (features apply at boot), or changes the motor
  * protocol family or bidirectional DShot (the motor driver starts at boot). */
 int bfb_features_pending(void);
+/* A new drone powers up: blackbox logging follows its blackbox_device. */
+void bfb_blackbox_restart(void);
+/* The folder blackbox_device VIRTUAL writes LOG00001.BFL... to (it must
+ * exist), and how many logs a new one keeps: it deletes all LOG*.BFL there
+ * but the newest `keep` (0 = keep all). */
+void bfb_blackbox_setup(const char *dir, int keep);
 /* The LED strip's last frame (bf_ledstrip.c): for each configured LED, in
  * strip order, its colour (3 bytes RGB) and its position on Betaflight's
  * 16 x 16 LED grid (x << 4 | y). Returns the LED count, 0 when the LED_STRIP

@@ -41,6 +41,10 @@
 #include "drivers/barometer/barometer_virtual.h"
 #include "rx/rx.h"
 #include "pg/pg.h"
+#if defined(USE_BLACKBOX_VIRTUAL)
+#include "blackbox/blackbox.h"
+#include "blackbox/blackbox_virtual.h"
+#endif
 #include "sensors/battery.h"
 #include "scheduler/scheduler.h"
 #include "config/feature.h"
@@ -446,6 +450,27 @@ int bfb_gps_running(void)
     taskInfo_t info;
     getTaskInfo(TASK_GPS, &info);
     return featureIsEnabled(FEATURE_GPS) && info.isEnabled;
+}
+
+void bfb_blackbox_restart(void)
+{
+#if defined(USE_BLACKBOX_VIRTUAL)
+    /* Betaflight reads blackbox_device at boot only; quads switch without a
+     * reboot. A log still open from the previous drone is closed at the next
+     * arm. */
+    blackboxInit();
+#endif
+}
+
+void bfb_blackbox_setup(const char *dir, int keep)
+{
+#if defined(USE_BLACKBOX_VIRTUAL)
+    snprintf(blackboxVirtualDir, sizeof(blackboxVirtualDir), "%s", dir);
+    blackboxVirtualKeep = keep;
+#else
+    (void)dir;
+    (void)keep;
+#endif
 }
 
 int bfb_features_pending(void)

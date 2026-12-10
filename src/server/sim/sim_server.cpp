@@ -477,10 +477,20 @@ void SimServer::warmUpBetaflight() {
 
 // --- lifecycle ---------------------------------------------------------------------
 
+// A new blackbox log deletes all but the newest this many: a pilot who turns
+// logging on (blackbox_device VIRTUAL) never fills the disk.
+constexpr int kBlackboxKeep = 20;
+
 bool SimServer::start(const ServerConfig &cfg, std::string &error) {
     (void)error;
     m_cfg = cfg;
     const DronePreset &preset = m_cfg.preset;
+    // blackbox_device VIRTUAL (off by default) logs beside the EEPROMs:
+    // <data dir>/blackbox, the newest kBlackboxKeep logs kept
+    fs::path blackbox = pathFromUtf8(m_cfg.eepromDir).parent_path() / "blackbox";
+    std::error_code bec;
+    fs::create_directories(blackbox, bec);
+    bfb_blackbox_setup(pathToUtf8(blackbox).c_str(), kBlackboxKeep);  // the runner starts below
     // Betaflight is initialised once per process and survives stop().
     if (!m_flight.betaflightReady()) {
         bfb_ws_set_base_port(cfg.configuratorPort - 1);
@@ -689,6 +699,7 @@ void SimServer::spawn(const DronePreset &preset, Vec3 pos, Quat rot, Vec3 pilot)
         m_flight.spawn(preset, {0, 0, 0}, rot, pilot);
         m_flight.teleport(pos + rotate(rot, Vec3{0, m_flight.restHeight() + kSpawnClearance, 0}), rot);
         if (m_bootLogoOnSpawn) bfb_osd_restart();  // a new drone powers up: the boot logo
+        bfb_blackbox_restart();                     // and its blackbox_device
     });
 }
 

@@ -1,0 +1,153 @@
+diff --git a/src/main/blackbox/blackbox_virtual.c b/src/main/blackbox/blackbox_virtual.c
+index 7a5a76e6b..cc665f330 100644
+--- a/src/main/blackbox/blackbox_virtual.c
++++ b/src/main/blackbox/blackbox_virtual.c
+@@ -28,31 +28,72 @@
+ #include <dirent.h>
+ #include <common/maths.h>
+ 
++#include "blackbox_virtual.h"
++
+ #define LOGFILE_PREFIX "LOG"
+ #define LOGFILE_SUFFIX "BFL"
++#define NAME_BUFFER_LENGTH 13   //file name template: LOG00001.BFL, 13 = 12 symbols + \0
+ 
+ static FILE *blackboxVirtualFile = NULL;
+ static int32_t largestLogFileNumber = 0;
++char blackboxVirtualDir[512] = ".";
++int blackboxVirtualKeep = 0;
++
++// libfpv: the number of a LOGnnnnn.BFL file name, -1 for any other name
++static int32_t logFileNumber(const char *name)
++{
++    if (strlen(name) != NAME_BUFFER_LENGTH - 1
++        || strncmp(name, LOGFILE_PREFIX, strlen(LOGFILE_PREFIX)) != 0
++        || name[8] != '.'
++        || strncmp(name + 9, LOGFILE_SUFFIX, strlen(LOGFILE_SUFFIX)) != 0) {
++        return -1;
++    }
++    for (int i = 3; i < 8; i++) {
++        if (name[i] < '0' || name[i] > '9') {
++            return -1;
++        }
++    }
++    return (int32_t)atoi(name + 3);
++}
++
++// libfpv: deletes the logs older than the newest blackboxVirtualKeep
++// (0 = keep all), counting the log `newest` about to start.
++// ponytail: by number, so after a wrap past LOG99999 the old high numbers stay
++static void blackboxVirtualPrune(int32_t newest)
++{
++    if (blackboxVirtualKeep <= 0) {
++        return;
++    }
++    DIR *dir = opendir(blackboxVirtualDir);
++    if (!dir) {
++        return;
++    }
++    struct dirent *entry;
++    while ((entry = readdir(dir)) != NULL) {
++        int32_t n = logFileNumber(entry->d_name);
++        if (n >= 0 && n <= newest - blackboxVirtualKeep) {
++            char path[sizeof(blackboxVirtualDir) + NAME_BUFFER_LENGTH + 1];
++            snprintf(path, sizeof(path), "%s/%s", blackboxVirtualDir, entry->d_name);
++            remove(path);
++        }
++    }
++    closedir(dir);
++}
+ 
+ bool blackboxVirtualOpen(void)
+ {
+-    const size_t log_name_length = strlen(LOGFILE_PREFIX) + 5 + strlen(LOGFILE_SUFFIX) + 1; //file name template: LOG00001.BFL
+-    DIR *dir = opendir(".");
++    // libfpv: a log left open (the drone went away armed, the simulator
++    // rebooted in-process) is complete up to there: close it, start anew
++    blackboxVirtualEndLog();
++    largestLogFileNumber = 0;
++    DIR *dir = opendir(blackboxVirtualDir);
+     if (!dir) {
+         return false; // Failed to open directory
+     }
+ 
+     struct dirent *entry;
+     while ((entry = readdir(dir)) != NULL) {
+-        if (strlen(entry->d_name) == log_name_length
+-            && strncmp(entry->d_name, LOGFILE_PREFIX, strlen(LOGFILE_PREFIX)) == 0
+-            && strncmp(entry->d_name + 9, LOGFILE_SUFFIX, strlen(LOGFILE_SUFFIX)) == 0) {
+-
+-            char logSequenceNumberString[6];
+-            memcpy(logSequenceNumberString, entry->d_name + 3, 5);
+-            logSequenceNumberString[5] = '\0';
+-            largestLogFileNumber = MAX((int32_t)atoi(logSequenceNumberString), largestLogFileNumber);
+-        }
++        largestLogFileNumber = MAX(logFileNumber(entry->d_name), largestLogFileNumber);
+     }
+     closedir(dir);
+     return true;
+@@ -75,7 +116,12 @@ void blackboxVirtualWrite(const uint8_t *buffer, uint32_t len)
+ bool blackboxVirtualFlush(void)
+ {
+     if (blackboxVirtualFile != NULL) {
+-        fflush(blackboxVirtualFile);
++        // libfpv: called every loop; a flush about every 0.1 s keeps the
++        // file readable after a crash without a write per loop
++        static uint32_t calls;
++        if ((++calls & 0x3FF) == 0) {
++            fflush(blackboxVirtualFile);
++        }
+         return true;
+     } else {
+         return false;
+@@ -87,10 +133,12 @@ bool blackboxVirtualBeginLog(void)
+     if (blackboxVirtualFile != NULL) {
+         return false;
+     }
+-    const size_t name_buffer_length = snprintf(NULL, 0, "%s%05u.%s", LOGFILE_PREFIX, (largestLogFileNumber + 1) % 100000, LOGFILE_SUFFIX);
+-    char filename[name_buffer_length];
+-    snprintf(filename, sizeof(filename), "%s%05u.%s", LOGFILE_PREFIX, (largestLogFileNumber + 1) % 100000, LOGFILE_SUFFIX);
+-    blackboxVirtualFile = fopen(filename, "w");
++    char filename[NAME_BUFFER_LENGTH];
++    snprintf(filename, NAME_BUFFER_LENGTH, "%s%05u.%s", LOGFILE_PREFIX, (unsigned)((largestLogFileNumber + 1) % 100000), LOGFILE_SUFFIX);
++    blackboxVirtualPrune(largestLogFileNumber + 1);
++    char path[sizeof(blackboxVirtualDir) + NAME_BUFFER_LENGTH + 1];
++    snprintf(path, sizeof(path), "%s/%s", blackboxVirtualDir, filename);
++    blackboxVirtualFile = fopen(path, "wb");  // binary: Windows text mode would add a CR before each LF
+     if (blackboxVirtualFile != NULL) {
+         largestLogFileNumber++;
+     }
+diff --git a/src/main/blackbox/blackbox_virtual.h b/src/main/blackbox/blackbox_virtual.h
+index 770bfc3c7..4ef81b6a3 100644
+--- a/src/main/blackbox/blackbox_virtual.h
++++ b/src/main/blackbox/blackbox_virtual.h
+@@ -25,6 +25,12 @@
+ #error "USE_BLACKBOX_VIRTUAL valid for SITL build only"
+ #endif
+ 
++// libfpv: the folder the logs go to (default: the working directory)
++extern char blackboxVirtualDir[512];
++// libfpv: a new log deletes the LOG*.BFL files older than the newest
++// this many (0 = keep all)
++extern int blackboxVirtualKeep;
++
+ bool blackboxVirtualOpen(void);
+ void blackboxVirtualPutChar(uint8_t value);
+ void blackboxVirtualWrite(const uint8_t *buffer, uint32_t len);
+diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
+index c2e53c35c..de356607c 100644
+--- a/src/main/osd/osd.c
++++ b/src/main/osd/osd.c
+@@ -785,9 +785,11 @@ static void osdGetBlackboxStatusString(char * buff)
+         break;
+     }
+ 
+-    if (storageDeviceIsWorking) {
++    if (storageDeviceIsWorking && storageTotal) {
+         const uint16_t storageUsedPercent = (storageUsed * 100) / storageTotal;
+         tfp_sprintf(buff, "%d%%", storageUsedPercent);
++    } else if (storageDeviceIsWorking) {
++        tfp_sprintf(buff, "OK");  // libfpv: VIRTUAL (log files) has no fixed size
+     } else {
+         tfp_sprintf(buff, "FAULT");
+     }
