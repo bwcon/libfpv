@@ -453,7 +453,7 @@ void SimServer::activateEepromFor(const DronePreset &p) {
 // Steps the parked simulation until Betaflight's boot-time sensor
 // calibration is done (a few simulated seconds, ~50 ms of wall time), so a
 // freshly spawned drone arms immediately.
-void SimServer::warmUpBetaflight() {
+void SimServer::warmUpBetaflight(bool boot) {
     const float dt = 1.0f / std::max(200.0f, m_cfg.simRateHz);
     float idle[kChannelCount];
     setIdleChannels(idle);
@@ -465,8 +465,9 @@ void SimServer::warmUpBetaflight() {
         steps++;
     }
     FPV_LOGD("Betaflight warm-up: %.2f s simulated in %.0f ms", steps * dt, (wallSeconds() - t0) * 1000.0);
-    // the warm-up used up the boot logo's seconds: show it again
-    if (m_bootLogoOnSpawn) bfb_osd_restart();
+    // the warm-up used up the boot logo's seconds: show it again after a
+    // (re)boot, and at a quad switch when the logo shows on every spawn
+    if (boot || m_bootLogoOnSpawn) bfb_osd_restart();
 }
 
 // --- lifecycle ---------------------------------------------------------------------
@@ -503,7 +504,7 @@ bool SimServer::start(const ServerConfig &cfg, std::string &error) {
         ensureEssentials(preset, fresh || imported || switched);
         recordImport();
         m_flight.applyPreset(preset);
-        warmUpBetaflight();
+        warmUpBetaflight(true);
     } else {
         bfb_ws_set_enabled(cfg.configurator);
         if (cfg.configurator) {
@@ -577,7 +578,7 @@ void SimServer::selectPreset(const DronePreset &p) {
         // the same quad with another camera
         if (syncVideoSystem(p)) {
             bfb_reboot();
-            warmUpBetaflight();
+            warmUpBetaflight(true);
         }
         m_flight.applyPreset(p);
     });
@@ -614,7 +615,7 @@ void SimServer::finishImport(const DronePreset &p) {
         bool synced = syncVideoSystem(p);
         if (synced || bfb_reboot_required() != 0 || bfb_features_pending() != 0) {
             bfb_reboot();
-            warmUpBetaflight();
+            warmUpBetaflight(true);
         }
     });
 }

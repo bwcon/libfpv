@@ -1,0 +1,16 @@
+diff --git a/src/main/osd/osd.c b/src/main/osd/osd.c
+--- a/src/main/osd/osd.c
++++ b/src/main/osd/osd.c
+@@ -512,7 +512,12 @@ static void osdCompleteInitialization(void)
+     }
+ #endif
+ 
++#if defined(SIMITL_OSD_BOOT_LOGO_US)
++    // a simulator: how long the boot logo stays up
++    resumeRefreshAt = micros() + SIMITL_OSD_BOOT_LOGO_US;
++#else
+     resumeRefreshAt = micros() + (4 * REFRESH_1S);
++#endif
+ #ifdef USE_OSD_PROFILES
+     setOsdProfile(osdConfig()->osdProfileIndex);
+ #endif

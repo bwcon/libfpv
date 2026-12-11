@@ -107,7 +107,7 @@ private:
     void recordImport();
     void exportDiffIfStale();
     bool exportStaleDiffs();  // true: switched EEPROMs, Betaflight must reboot
-    void warmUpBetaflight();
+    void warmUpBetaflight(bool boot = false);  // boot: show the boot logo again
     std::string cliRun(const std::string &script);  // the output; simulation thread
 
     ChannelSource &m_input;

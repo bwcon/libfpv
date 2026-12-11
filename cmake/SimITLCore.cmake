@@ -254,6 +254,8 @@ if(VITA)
   # simulation core and every change the game's frame (betaflight patch 0026)
   target_compile_definitions(simitl_core PRIVATE SIMITL_OSD_MIN_INTERVAL_US=400000)
 endif()
+# the boot logo stays up 2 s, not a real quad's 4 (betaflight patch 0036)
+target_compile_definitions(simitl_core PRIVATE SIMITL_OSD_BOOT_LOGO_US=2000000)
 if(LIBFPV_SIM_LOOP_HZ)
   # the inner loop's rate and the virtual gyro's (simitl patch 0027,
   # betaflight patch 0025)
