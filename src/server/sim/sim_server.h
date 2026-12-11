@@ -94,6 +94,7 @@ private:
     std::string eepromPathFor(const DronePreset &p) const;
     void applyFirstRunConfig(const DronePreset &p);
     bool syncVideoSystem(const DronePreset &p);
+    std::string swapOsdLayout(bool toDigital);
     void ensureEssentials(const DronePreset &p, bool reboot);
     void activateEepromFor(const DronePreset &p);
     // A quad's configuration as text next to its EEPROM (<quad>.diff.txt),

@@ -580,6 +580,35 @@ void testOsdStyle() {
     fpv_osd_set_style(before);
 }
 
+// The OSD style switch flies the quad with that video: a digital quad set to
+// analog gets the 30 x 16 grid, back to HD the 53 x 20 canvas; each keeps
+// its own OSD layout. Picking the quad by name gives back its own video.
+void testOsdStyleSwitchesVideo() {
+    Session s;
+    float p[3] = {0, 0, 0};
+    s.spawn(p, "propeater-5");  // digital
+    char *o = nullptr;
+    CHECK(fpv_cli_exec("set osd_vbat_pos = 3625\nsave noreboot\n", &o) == FPV_OK, "HD layout");
+    fpv_free(o);
+    fpv_osd_set_style(FPV_OSD_STYLE_ANALOG);
+    s.run(4.0f);
+    CHECK(s.f.osd_canvas_cols == FPV_OSD_COLS, "analog: canvas %u columns", s.f.osd_canvas_cols);
+    CHECK(fpv_cli_exec("set osd_vbat_pos = 2465\nsave noreboot\n", &o) == FPV_OK, "analog layout");
+    fpv_free(o);
+    fpv_osd_set_style(FPV_OSD_STYLE_HD);
+    s.run(4.0f);
+    CHECK(s.f.osd_canvas_cols == 53, "HD: canvas %u columns", s.f.osd_canvas_cols);
+    o = nullptr;
+    fpv_cli_exec("get osd_vbat_pos\n", &o);
+    CHECK(o && std::strstr(o, "= 3625"), "HD layout back: %s", o ? o : "-");
+    fpv_free(o);
+    s.destroy();
+    Session t;
+    t.spawn(p, "freestyler-5");  // analog, by name: its own video again
+    CHECK(fpv_osd_get_style() == FPV_OSD_STYLE_ANALOG, "style follows the quad");
+    t.destroy();
+}
+
 // A quad with digital video gets Betaflight's 53 x 20 HD canvas (its
 // vcd_video_system follows the preset, as NTSC and PAL do): elements can sit
 // past the analog grid's 30 columns, and the frame carries the whole canvas
@@ -5651,6 +5680,7 @@ int main(int argc, char **argv) {
         {"camera_fov", testCameraFov},
         {"osd_style", testOsdStyle},
         {"osd_hd_canvas", testOsdHdCanvas},
+        {"osd_style_switches_video", testOsdStyleSwitchesVideo},
         {"led_strip", testLedStrip},
         {"blackbox", testBlackbox},
         {"dyn_notch", testDynNotch},

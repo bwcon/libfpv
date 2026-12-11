@@ -73,6 +73,7 @@ void loadSettings() {
         std::string hear = j.value("hearFrom", std::string("auto"));
         s.hearFrom = hear == "drone" ? HearFrom::Drone : hear == "pilot" ? HearFrom::Pilot : HearFrom::Auto;
         s.osdStyle = j.value("osdStyle", s.osdStyle);
+        s.videoOverride = std::clamp(j.value("videoOverride", s.videoOverride), -1, 1);
         s.osdFont = j.value("osdFont", s.osdFont);
         s.cameraUptilt = j.value("cameraUptilt", s.cameraUptilt);
         s.cameraFov = j.value("cameraFov", s.cameraFov);
@@ -160,6 +161,7 @@ void saveSettings() {
                            : s.hearFrom == HearFrom::Pilot ? "pilot"
                                                            : "auto"},
               {"osdStyle", s.osdStyle},
+              {"videoOverride", s.videoOverride},
               {"osdFont", s.osdFont},
               {"cameraUptilt", s.cameraUptilt},
               {"cameraFov", s.cameraFov},
@@ -212,7 +214,16 @@ void saveSettings() {
 
 const DronePreset &currentPreset() {
     Lib &L = lib();
-    return L.presets[std::clamp(L.presetIndex, 0, (int)L.presets.size() - 1)];
+    const DronePreset &p = L.presets[std::clamp(L.presetIndex, 0, (int)L.presets.size() - 1)];
+    if (L.settings.videoOverride < 0 || p.vtx.digital == (L.settings.videoOverride == 1)) return p;
+    // the OSD style switch flies this quad with the other video system
+    const bool digital = L.settings.videoOverride == 1;
+    if (L.videoPresetFrom != &p || L.videoPresetDigital != digital) {
+        L.videoPreset = withVideo(p, digital);
+        L.videoPresetFrom = &p;
+        L.videoPresetDigital = digital;
+    }
+    return L.videoPreset;
 }
 
 static int findPreset(const std::string &key) {
@@ -269,9 +280,15 @@ fpv_result selectPreset(const std::string &key, bool applyToFlight) {
     if (idx < 0) return setError(FPV_ERROR_NOT_FOUND, "no preset named \"%s\"", key.c_str());
     L.presetIndex = idx;
     L.settings.preset = L.presets[idx].fileName;
+    // a quad picked by name flies with its own video, and the OSD style
+    // follows it (fpv_osd_set_style switches both)
+    if (!key.empty()) {
+        L.settings.videoOverride = -1;
+        L.settings.osdStyle = L.presets[idx].vtx.digital ? FPV_OSD_STYLE_HD : FPV_OSD_STYLE_ANALOG;
+    }
     saveSettings();
     if (applyToFlight) {
-        L.server->selectPreset(L.presets[idx]);
+        L.server->selectPreset(currentPreset());
         syncBetaflightCameraAngle();  // the quad's own EEPROM
     }
 #if defined(LIBFPV_KAMIKAZE)

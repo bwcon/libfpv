@@ -157,4 +157,8 @@ std::string keepPresetLabels(const std::filesystem::path &existing, const std::s
 // The Freestyler 5" (the default preset), used when no preset files are found.
 DronePreset builtinDefaultPreset();
 
+// The same quad with an analog or a digital video system: what the OSD
+// style switch (fpv_osd_set_style) flies it with. Analog is PAL, 16 rows.
+DronePreset withVideo(const DronePreset &p, bool digital);
+
 }  // namespace fpv

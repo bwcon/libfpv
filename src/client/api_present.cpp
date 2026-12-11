@@ -331,8 +331,16 @@ FPV_API void fpv_osd_set_style(fpv_osd_style style) {
     std::lock_guard<std::recursive_mutex> lock(L.mutex);
     int s = style == FPV_OSD_STYLE_HD ? FPV_OSD_STYLE_HD : FPV_OSD_STYLE_ANALOG;
     if (s == L.settings.osdStyle) return;
+    // the video system changes with it, and Betaflight reboots for its OSD
+    // canvas: not in flight
+    if (L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED)) return;
     L.settings.osdStyle = s;
+    L.settings.videoOverride = s == FPV_OSD_STYLE_HD ? 1 : 0;
     saveSettings();
+    if (L.initialized && L.server) {
+        L.server->selectPreset(currentPreset());
+        syncBetaflightCameraAngle();
+    }
 }
 
 FPV_API fpv_result fpv_audio_configure(uint32_t sampleRate, uint32_t channels) {

@@ -501,4 +501,22 @@ DronePreset builtinDefaultPreset() {
     return p;
 }
 
+DronePreset withVideo(const DronePreset &p, bool digital) {
+    DronePreset v = p;
+    if (p.vtx.digital == digital) return v;
+    v.vtx.digital = digital;
+    if (digital) {
+        v.camera.aspect = 16.0f / 9.0f;
+        v.vtx.height = 1080;
+        v.vtx.fps = 60.0f;
+        v.vtx.freezes = true;
+        v.vtx.sensitivityDbm = -98.0f;
+    } else {
+        v.camera.aspect = 4.0f / 3.0f;
+        v.camera.system = FPV_VIDEO_PAL;  // all 16 OSD rows
+        v.camera.osdRows = FPV_OSD_ROWS;
+    }
+    return v;
+}
+
 }  // namespace fpv

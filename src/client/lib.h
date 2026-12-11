@@ -43,6 +43,9 @@ struct Settings {
     float windNoiseVolume = 0.1f;  // the air over the onboard camera's mic
     HearFrom hearFrom = HearFrom::Auto;
     int osdStyle = FPV_OSD_STYLE_ANALOG;
+    // the video the quad flies with, set by the OSD style switch: -1 its own
+    // (as picking a quad in the Drone tab sets), 0 analog, 1 digital
+    int videoOverride = -1;
     std::string osdFont;  // a font folder in <data_dir>/fonts, "" = the built-in fonts
     // camera overrides (< 0 = use the preset's value)
     float cameraUptilt = -1, cameraFov = -1;
@@ -100,6 +103,10 @@ struct Lib {
     bool everInitialized = false;
     fpv_global_config config{};
     std::string dataDir, presetDir, eepromDir;
+    // currentPreset() with settings.videoOverride's video, and what it was made from
+    DronePreset videoPreset;
+    const DronePreset *videoPresetFrom = nullptr;
+    bool videoPresetDigital = false;
     // the LEDs tab's default strip colour, a Betaflight palette index
     // (fpv_led_set_default_color; 4 yellow)
     int ledDefaultColor = 4;

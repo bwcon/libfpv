@@ -1892,10 +1892,8 @@ void Overlay::tabOsd() {
     if (ui::radioButton("Analog look", style == FPV_OSD_STYLE_ANALOG)) style = FPV_OSD_STYLE_ANALOG;
     ImGui::SameLine();
     if (ui::radioButton("HD look", style == FPV_OSD_STYLE_HD)) style = FPV_OSD_STYLE_HD;
-    if (style != L.settings.osdStyle) {
-        L.settings.osdStyle = style;
-        saveSettings();
-    }
+    if (style != L.settings.osdStyle) fpv_osd_set_style((fpv_osd_style)style);
+    ImGui::TextDisabled("Analog flies the quad with analog video (30x16 OSD), HD with digital (53x20).");
     osdFontPicker();
     // Every element this Betaflight build has: the osd_*_pos settings its
     // CLI reports (the cache watches "osd_"), named and grouped by

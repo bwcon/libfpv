@@ -291,21 +291,54 @@ static std::map<std::string, std::string> settingValues(const std::string &text)
 // own default layout follows it too, and the aspect the camera is shown at
 // (4:3 or 3:2): a layout still exactly one of libfpv's defaults is swapped
 // for the camera's. True when anything changed: Betaflight must reboot.
+// The OSD layout of each video system, kept beside the quad's EEPROM: the
+// 53 x 20 HD canvas and the analog grid need their own positions. Going to
+// one, the other's layout is saved and this one's comes back: the one saved
+// before, else the default diff's section for it, else the current one stays.
+std::string SimServer::swapOsdLayout(bool toDigital) {
+    auto isPos = [](const std::string &name) {
+        return name.rfind("osd_", 0) == 0 && name.size() > 4 && name.compare(name.size() - 4, 4, "_pos") == 0;
+    };
+    std::string leaving;
+    for (const auto &kv : settingValues(cliRun("get osd_")))
+        if (isPos(kv.first)) leaving += "set " + kv.first + " = " + kv.second + "\n";
+    const char *hd = ".osd-hd.txt", *analog = ".osd-analog.txt";
+    if (!m_activeEeprom.empty() && !leaving.empty())
+        writeFileAtomic(pathFromUtf8(m_activeEeprom + (toDigital ? analog : hd)), leaving);
+    std::string coming;
+    if (!m_activeEeprom.empty() && readTextFile(pathFromUtf8(m_activeEeprom + (toDigital ? hd : analog)), coming))
+        return coming;
+    std::istringstream diff(diffForVideo(m_cfg.defaultDiff, toDigital));
+    std::string sets;
+    for (std::string line; std::getline(diff, line);)
+        if (line.rfind("set ", 0) == 0) sets += line.substr(4) + "\n";
+    for (const auto &kv : settingValues(sets))
+        if (isPos(kv.first)) coming += "set " + kv.first + " = " + kv.second + "\n";
+    return coming;
+}
+
 bool SimServer::syncVideoSystem(const DronePreset &p) {
     bool ntsc = presetNtsc(p), wide = presetOsdWide(p);
     const char *want = ntsc ? "NTSC" : "PAL";
     const std::string system = cliRun("get vcd_video_system");
+    const bool wasHd = system.find("= HD") != std::string::npos;
     // a digital video system (its goggles) has Betaflight's 53 x 20 HD
     // canvas; the player's layout is kept, so it shows on any host
     if (p.vtx.digital) {
-        if (system.find("= HD") != std::string::npos) return false;
+        if (wasHd) return false;
         FPV_LOGI("Betaflight video system: HD (digital video)");
-        cliRun("set vcd_video_system = HD\nsave noreboot");
+        cliRun(swapOsdLayout(true) + "set vcd_video_system = HD\nsave noreboot");
         return true;
     }
     std::string script;
     if (system.find(std::string("= ") + want) == std::string::npos)
         script += std::string("set vcd_video_system = ") + want + "\n";
+    // from the HD canvas: the analog grid's own layout
+    if (wasHd) {
+        FPV_LOGI("Betaflight video system: %s (analog video), its own OSD layout", want);
+        cliRun(swapOsdLayout(false) + script + "save noreboot");
+        return true;
+    }
 
     // every default layout sets the same elements: one `get` reads them all
     const std::string layout = betaflightOsdLayout(ntsc, wide);
