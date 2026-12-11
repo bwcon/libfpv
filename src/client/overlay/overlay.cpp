@@ -1862,6 +1862,20 @@ void Overlay::osdFontPicker() {
     Lib &L = lib();
     std::vector<std::string> names{""};
     for (auto &n : shippedOsdFonts()) names.push_back(n);
+    // and the font folders in <data_dir>/fonts (a game's own, the
+    // community's packages), looked up again every two seconds
+    static std::vector<std::string> folders;
+    static double scanned = -10;
+    if (wallSeconds() - scanned > 2.0) {
+        scanned = wallSeconds();
+        folders.clear();
+        std::error_code ec;
+        for (const auto &e : std::filesystem::directory_iterator(pathFromUtf8(L.dataDir) / "fonts", ec))
+            if (e.is_directory(ec)) folders.push_back(pathToUtf8(e.path().filename()));
+        std::sort(folders.begin(), folders.end());
+    }
+    for (auto &n : folders)
+        if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
     auto label = [](const std::string &n) {
         if (n.empty()) return std::string("Built-in (default, HD bold)");
         std::string t = n;
@@ -1882,7 +1896,7 @@ void Overlay::osdFontPicker() {
             if (ui::selectable(label(n).c_str(), n == cur)) choose(n);
         ImGui::EndCombo();
     }
-    ImGui::TextDisabled("Betaflight's fonts, as its Configurator offers them.");
+    ImGui::TextDisabled("Betaflight's fonts, as its Configurator offers them, and the font folders.");
 }
 
 void Overlay::tabOsd() {
