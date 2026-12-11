@@ -36,6 +36,7 @@
 #include "flight/position_estimator.h"
 #include "io/beeper.h"
 #include "io/gps.h"
+#include "fc/gps_lap_timer.h"
 #include "io/gps_virtual.h"
 #include "osd/osd.h"
 #include "osd/osd_elements.h"
@@ -539,6 +540,20 @@ void bfb_gps_set_home(float east, float north, float up)
         GPS_distanceToHome = dist / 100;
         GPS_distanceToHomeCm = dist;
         GPS_directionToHome = dir / 10;
+    }
+}
+
+void bfb_lap_timer_set_gate(float east, float north, float up, int reset)
+{
+    const gpsLocation_t gate = toLocation(east, north, up);
+    /* the configuration too, so the CLI and the CMS menu show it; not saved */
+    gpsLapTimerConfigMutable()->gateLat = gate.lat;
+    gpsLapTimerConfigMutable()->gateLon = gate.lon;
+    if (reset) {
+        gpsLapTimerInit();  /* takes the gate from the configuration */
+    } else {
+        gpsLapTimerData.gateLocation.lat = gate.lat;
+        gpsLapTimerData.gateLocation.lon = gate.lon;
     }
 }
 

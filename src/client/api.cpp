@@ -1417,6 +1417,15 @@ FPV_API fpv_result fpv_gps_set_home(const float position[3]) {
     return FPV_OK;
 }
 
+FPV_API fpv_result fpv_lap_timer_set_gate(const float position[3], int reset) {
+    REQUIRE_INIT();
+    if (!position) return setError(FPV_ERROR_INVALID_ARGUMENT, "gate position is NULL");
+    Vec3 gate = L.conv.posToInternal({position[0], position[1], position[2]});
+    if (!finite(gate)) return setError(FPV_ERROR_INVALID_ARGUMENT, "gate position is not finite");
+    L.server->setLapGate(reset != 0, gate);
+    return FPV_OK;
+}
+
 // --- wind ------------------------------------------------------------------------
 
 FPV_API void fpv_wind_defaults(fpv_wind *wind) {

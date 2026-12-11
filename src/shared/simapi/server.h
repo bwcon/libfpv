@@ -128,6 +128,8 @@ public:
     virtual void setCargo(const Cargo &cargo) = 0;
     virtual void setPortals(const std::vector<PortalLink> &links) = 0;
     virtual void setHome(bool set, Vec3 home) = 0;
+    // Betaflight's GPS lap timer gate (internal frame); reset clears the laps
+    virtual void setLapGate(bool reset, Vec3 gate) = 0;
     virtual void setWind(const WindState &state) = 0;
     virtual void addBlast(Vec3 pos, float radius) = 0;
     virtual void setSimOptions(bool batteryDrain, bool damage, const RcLinkConfig &rcLink) = 0;

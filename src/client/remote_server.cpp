@@ -284,6 +284,7 @@ public:
     void setCargo(const Cargo &cargo) override { post(wire::kSetCargo, cargo); }
     void setPortals(const std::vector<PortalLink> &links) override { post(wire::kSetPortals, links); }
     void setHome(bool set, Vec3 home) override { post(wire::kSetHome, set, home); }
+    void setLapGate(bool reset, Vec3 gate) override { post(wire::kSetLapGate, reset, gate); }
     void setWind(const WindState &state) override { post(wire::kSetWind, state); }
     void addBlast(Vec3 pos, float radius) override { post(wire::kAddBlast, pos, radius); }
     void setSimOptions(bool batteryDrain, bool damage, const RcLinkConfig &rcLink) override {

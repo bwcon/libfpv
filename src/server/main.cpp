@@ -271,6 +271,12 @@ bool dispatch(SimServer &server, LoopbackSocket &s, uint16_t op, const std::stri
         if (wire::unpack(r, set, home)) server.setHome(set, home);
         return true;
     }
+    case wire::kSetLapGate: {
+        bool reset = false;
+        Vec3 gate;
+        if (wire::unpack(r, reset, gate)) server.setLapGate(reset, gate);
+        return true;
+    }
     case wire::kSetWind: {
         WindState w;
         if (wire::unpack(r, w)) server.setWind(w);

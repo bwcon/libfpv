@@ -131,6 +131,9 @@ void bfb_rc_link_release(void);
  * arming. Call every step while the host's home applies; when it stops,
  * Betaflight takes the next arming point again. */
 void bfb_gps_set_home(float east, float north, float up);
+/* Betaflight's GPS lap timer gate; reset also clears the laps (the timer
+ * starts at the next pass through the gate) */
+void bfb_lap_timer_set_gate(float east, float north, float up, int reset);
 /* hand the home point back to Betaflight (the arming point) */
 void bfb_gps_release_home(void);
 /* A respawned drone's RC link is good at once: ends any failsafe, clears

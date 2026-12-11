@@ -53,6 +53,7 @@ public:
     void setCargo(const Cargo &cargo) override;
     void setPortals(const std::vector<PortalLink> &links) override;
     void setHome(bool set, Vec3 home) override;
+    void setLapGate(bool reset, Vec3 gate) override;
     void setWind(const WindState &state) override;
     void addBlast(Vec3 pos, float radius) override;
     void setSimOptions(bool batteryDrain, bool damage, const RcLinkConfig &rcLink) override;

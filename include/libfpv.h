@@ -1040,6 +1040,14 @@ FPV_API fpv_result fpv_pilot_get_config(fpv_pilot_config *config);
  * (the default). Cheap; call it every frame if home moves. */
 FPV_API fpv_result fpv_gps_set_home(const float position[3]);
 
+/* Betaflight's GPS lap timer (OSD elements: current lap, previous lap, best
+ * 3 consecutive laps): puts its gate at a host position. A lap is the time
+ * between passes through the gate, within gps_lap_timer_gate_tolerance_m of
+ * it. reset != 0 also clears the laps; the timer then starts at the next pass.
+ * Without reset the gate moves and the laps stay, so a point-to-point race
+ * can move it from the start to the finish once the timer runs. */
+FPV_API fpv_result fpv_lap_timer_set_gate(const float position[3], int reset);
+
 /* ===========================================================================
  * Wind
  *

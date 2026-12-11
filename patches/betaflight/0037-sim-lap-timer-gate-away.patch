@@ -1,0 +1,18 @@
+diff --git a/src/main/pg/gps_lap_timer.c b/src/main/pg/gps_lap_timer.c
+--- a/src/main/pg/gps_lap_timer.c
++++ b/src/main/pg/gps_lap_timer.c
+@@ -32,7 +32,14 @@ PG_REGISTER_WITH_RESET_TEMPLATE(gpsLapTimerConfig_t, gpsLapTimerConfig, PG_GPS_LAP_TIMER, 1);
+ 
+ PG_RESET_TEMPLATE(gpsLapTimerConfig_t, gpsLapTimerConfig,
++#if defined(SIMULATOR_BUILD)
++    // the simulated GPS starts at 0, 0: a gate nobody set, far away, or
++    // the timer runs from the first flight and the home arrow and distance
++    // point at its gate
++    .gateLat = 890000000,
++#else
+     .gateLat = 0,
++#endif
+     .gateLon = 0,
+     .minimumLapTimeSeconds = 10,
+     .gateToleranceM = 9,
+ );

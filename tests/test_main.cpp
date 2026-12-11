@@ -580,6 +580,36 @@ void testOsdStyle() {
     fpv_osd_set_style(before);
 }
 
+// Betaflight's GPS lap timer is built in: its OSD elements and settings
+// exist, and fpv_lap_timer_set_gate puts its gate where the host says.
+void testLapTimerGate() {
+    Session s;
+    float p[3] = {0, 0, 0};
+    s.spawn(p);
+    s.run(1.0f);
+    char *o = nullptr;
+    CHECK(fpv_cli_exec("get osd_gps_lap_curr_pos\n", &o) == FPV_OK && o && std::strstr(o, "osd_gps_lap_curr_pos ="),
+          "lap timer element: %s", o ? o : fpv_last_error());
+    fpv_free(o);
+    auto lat = [] {
+        char *g = nullptr;
+        fpv_cli_exec("get gps_lap_timer_gate_lat\n", &g);
+        const char *eq = g ? std::strstr(g, "= ") : nullptr;
+        long v = eq ? std::atol(eq + 2) : 0;
+        fpv_free(g);
+        return v;
+    };
+    const float a[3] = {0, 0, 0}, b[3] = {0, 0, 500};  // 500 m apart
+    CHECK(fpv_lap_timer_set_gate(a, 1) == FPV_OK, "gate a: %s", fpv_last_error());
+    s.run(0.1f);
+    const long la = lat();
+    CHECK(fpv_lap_timer_set_gate(b, 0) == FPV_OK, "gate b: %s", fpv_last_error());
+    s.run(0.1f);
+    const long lb = lat();
+    CHECK(la != lb, "the gate moved: lat %ld then %ld", la, lb);
+    s.destroy();
+}
+
 // The OSD style switch flies the quad with that video: a digital quad set to
 // analog gets the 30 x 16 grid, back to HD the 53 x 20 canvas; each keeps
 // its own OSD layout. Picking the quad by name gives back its own video.
@@ -5681,6 +5711,7 @@ int main(int argc, char **argv) {
         {"osd_style", testOsdStyle},
         {"osd_hd_canvas", testOsdHdCanvas},
         {"osd_style_switches_video", testOsdStyleSwitchesVideo},
+        {"lap_timer_gate", testLapTimerGate},
         {"led_strip", testLedStrip},
         {"blackbox", testBlackbox},
         {"dyn_notch", testDynNotch},

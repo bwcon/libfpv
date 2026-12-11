@@ -774,6 +774,10 @@ void SimServer::setPortals(const std::vector<PortalLink> &links) { m_flight.setP
 
 void SimServer::setHome(bool set, Vec3 home) { m_flight.setHome(set ? &home : nullptr); }
 
+void SimServer::setLapGate(bool reset, Vec3 gate) {
+    m_runner.call([&] { bfb_lap_timer_set_gate(gate.x, gate.z, gate.y, reset ? 1 : 0); });
+}
+
 void SimServer::setWind(const WindState &state) { m_flight.setWind(state); }
 
 void SimServer::addBlast(Vec3 pos, float radius) { m_flight.addBlast(pos, radius); }

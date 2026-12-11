@@ -134,7 +134,7 @@ set(BF_MAIN_SOURCES
   sensors/current.c sensors/adcinternal.c sensors/esc_sensor.c sensors/sensors.c
   fc/core.c fc/runtime_config.c fc/rc_controls.c fc/tasks.c fc/rc_modes.c
   fc/controlrate_profile.c fc/rc.c fc/rc_adjustments.c fc/board_info.c
-  fc/stats.c fc/dispatch.c
+  fc/stats.c fc/dispatch.c fc/gps_lap_timer.c
   flight/failsafe.c flight/mixer.c flight/mixer_init.c
   flight/mixer_tricopter.c flight/servos.c flight/servos_tricopter.c
   flight/imu.c flight/pid.c flight/pid_init.c flight/position.c
@@ -152,6 +152,7 @@ set(BF_MAIN_SOURCES
   cms/cms.c cms/cms_menu_blackbox.c cms/cms_menu_failsafe.c
   cms/cms_menu_firmware.c cms/cms_menu_gps_rescue_multirotor.c
   cms/cms_menu_imu.c cms/cms_menu_ledstrip.c cms/cms_menu_main.c
+  cms/cms_menu_gps_lap_timer.c
   cms/cms_menu_misc.c cms/cms_menu_osd.c cms/cms_menu_persistent_stats.c
   cms/cms_menu_power.c cms/cms_menu_saveexit.c cms/cms_menu_vtx_common.c
   cms/cms_menu_vtx_msp.c cms/cms_menu_vtx_rtc6705.c
@@ -254,6 +255,10 @@ if(VITA)
   # simulation core and every change the game's frame (betaflight patch 0026)
   target_compile_definitions(simitl_core PRIVATE SIMITL_OSD_MIN_INTERVAL_US=400000)
 endif()
+# Betaflight's GPS lap timer (a cloud build option, off in the SITL target):
+# its OSD elements, settings, CMS menu and LAP TIMER RESET mode; libfpv moves
+# its gate (fpv_lap_timer_set_gate)
+target_compile_definitions(simitl_core PRIVATE USE_GPS_LAP_TIMER)
 # the boot logo stays up 2 s, not a real quad's 4 (betaflight patch 0036)
 target_compile_definitions(simitl_core PRIVATE SIMITL_OSD_BOOT_LOGO_US=2000000)
 if(LIBFPV_SIM_LOOP_HZ)
