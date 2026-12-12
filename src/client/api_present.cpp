@@ -286,6 +286,13 @@ FPV_API fpv_result fpv_osd_render_rgba(const fpv_frame *frame, uint8_t *rgba, ui
     return FPV_OK;
 }
 
+FPV_API void fpv_led_get_light(float *brightness, float *reach) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    if (brightness) *brightness = L.settings.ledGlowBrightness;
+    if (reach) *reach = L.settings.ledGlowReach;
+}
+
 FPV_API void fpv_led_set_default_color(int index) {
     Lib &L = lib();
     std::lock_guard<std::recursive_mutex> lock(L.mutex);

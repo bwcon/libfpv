@@ -47,6 +47,8 @@ struct Settings {
     // (as picking a quad in the Drone tab sets), 0 analog, 1 digital
     int videoOverride = -1;
     std::string osdFont;  // a font folder in <data_dir>/fonts, "" = the built-in fonts
+    // fpv_led_get_light: the games scale their LED lights by these
+    float ledGlowBrightness = 1.0f, ledGlowReach = 1.0f;
     // camera overrides (< 0 = use the preset's value)
     float cameraUptilt = -1, cameraFov = -1;
     float cameraFisheye = 0.5f;  // lens strength 0..1, 0 = off (the preset's own k1/k2)

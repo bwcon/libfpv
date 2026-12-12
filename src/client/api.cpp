@@ -76,6 +76,8 @@ void loadSettings() {
         s.osdStyle = j.value("osdStyle", s.osdStyle);
         s.videoOverride = std::clamp(j.value("videoOverride", s.videoOverride), -1, 1);
         s.osdFont = j.value("osdFont", s.osdFont);
+        s.ledGlowBrightness = std::clamp(j.value("ledGlowBrightness", s.ledGlowBrightness), 0.0f, 3.0f);
+        s.ledGlowReach = std::clamp(j.value("ledGlowReach", s.ledGlowReach), 0.25f, 3.0f);
         s.cameraUptilt = j.value("cameraUptilt", s.cameraUptilt);
         s.cameraFov = j.value("cameraFov", s.cameraFov);
         s.cameraFisheye = std::clamp(j.value("cameraFisheye", s.cameraFisheye), 0.0f, 1.0f);
@@ -164,6 +166,8 @@ void saveSettings() {
               {"osdStyle", s.osdStyle},
               {"videoOverride", s.videoOverride},
               {"osdFont", s.osdFont},
+              {"ledGlowBrightness", s.ledGlowBrightness},
+              {"ledGlowReach", s.ledGlowReach},
               {"cameraUptilt", s.cameraUptilt},
               {"cameraFov", s.cameraFov},
               {"cameraFisheye", s.cameraFisheye},

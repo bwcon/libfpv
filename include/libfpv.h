@@ -1677,6 +1677,13 @@ FPV_API void fpv_osd_set_style(fpv_osd_style style);
  * configured yet. Any thread. */
 FPV_API void fpv_led_set_default_color(int betaflight_palette_index);
 
+/* The pilot's LED light sliders (F8 > LEDs, saved in settings.json), for the
+ * game's own lights at the frame's LEDs: `brightness` scales their intensity
+ * (0..3, default 1) and `reach` their radius (0.25..3, default 1). libfpv
+ * only stores them: read them when you set the lights up, or every frame to
+ * follow the sliders live. Either pointer may be NULL. Any thread. */
+FPV_API void fpv_led_get_light(float *brightness, float *reach);
+
 /* OSD fonts: a folder in <data_dir>/fonts holding the files that go on the
  * goggles' SD card, unchanged: DJI O3 sheets (*_SD.png, *_HD.png, *_O3.png)
  * or WTFOS msp-osd fonts (font_bf.bin, font_bf_hd.bin), or a Betaflight

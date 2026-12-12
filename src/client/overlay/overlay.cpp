@@ -2244,6 +2244,15 @@ void Overlay::tabLeds() {
         colorList("Top", m_led.top, 0);
         colorList("Bottom", m_led.bottom, 1);
     }
+    // libfpv's own: the games scale their LED lights by these (fpv_led_get_light)
+    {
+        Settings &st = L.settings;
+        ui::sliderFloat("Glow brightness", &st.ledGlowBrightness, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        bool save = ImGui::IsItemDeactivatedAfterEdit();  // saved once the slider is let go
+        ui::sliderFloat("Glow reach", &st.ledGlowReach, 0.25f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        save |= ImGui::IsItemDeactivatedAfterEdit();
+        if (save) saveSettings();
+    }
     if (ImGui::Button("Default layout")) {
         int top = m_led.top > 0 ? m_led.top : L.ledDefaultColor;
         int bottom = m_led.bottom > 0 ? m_led.bottom : L.ledDefaultColor;
