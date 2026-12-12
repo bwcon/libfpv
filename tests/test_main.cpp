@@ -599,14 +599,29 @@ void testLapTimerGate() {
         fpv_free(g);
         return v;
     };
+    // the current lap at column 1, row 3: symbol, "  0", '.', "00"
+    const int pos = 1 | (3 << 5) | (1 << 11);
+    o = nullptr;
+    CHECK(fpv_cli_exec(("set osd_gps_lap_curr_pos = " + std::to_string(pos) + "\nsave").c_str(), &o) == FPV_OK,
+          "osd setup: %s", fpv_last_error());
+    fpv_free(o);
+    s.run(4.0f);  // the boot logo after the reboot
+    auto shown = [&] { return s.f.osd[3 * FPV_OSD_COLS + 5] == '.'; };
+    CHECK(!shown(), "no race: the lap element is hidden");
     const float a[3] = {0, 0, 0}, b[3] = {0, 0, 500};  // 500 m apart
     CHECK(fpv_lap_timer_set_gate(a, 1) == FPV_OK, "gate a: %s", fpv_last_error());
-    s.run(0.1f);
+    s.run(0.5f);
+    CHECK(shown(), "race: the lap element shows");
     const long la = lat();
     CHECK(fpv_lap_timer_set_gate(b, 0) == FPV_OK, "gate b: %s", fpv_last_error());
     s.run(0.1f);
     const long lb = lat();
     CHECK(la != lb, "the gate moved: lat %ld then %ld", la, lb);
+    CHECK(fpv_lap_timer_set_gate(nullptr, 1) == FPV_OK, "park: %s", fpv_last_error());
+    s.run(0.1f);
+    CHECK(lat() == 890000000, "parked: lat %ld", lat());
+    s.run(0.5f);
+    CHECK(!shown(), "parked: the lap element is hidden");
     s.destroy();
 }
 

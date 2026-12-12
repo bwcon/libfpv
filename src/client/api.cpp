@@ -1,5 +1,6 @@
 // libfpv - C API: init/terminate, world, drone, time, input, configuration.
 // SPDX-License-Identifier: GPL-3.0-or-later OR MIT
+#include <limits>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -1419,7 +1420,11 @@ FPV_API fpv_result fpv_gps_set_home(const float position[3]) {
 
 FPV_API fpv_result fpv_lap_timer_set_gate(const float position[3], int reset) {
     REQUIRE_INIT();
-    if (!position) return setError(FPV_ERROR_INVALID_ARGUMENT, "gate position is NULL");
+    if (!position) {
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        L.server->setLapGate(true, {nan, nan, nan});  // parked
+        return FPV_OK;
+    }
     Vec3 gate = L.conv.posToInternal({position[0], position[1], position[2]});
     if (!finite(gate)) return setError(FPV_ERROR_INVALID_ARGUMENT, "gate position is not finite");
     L.server->setLapGate(reset != 0, gate);

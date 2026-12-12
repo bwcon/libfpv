@@ -1,0 +1,52 @@
+diff --git a/src/main/pg/gps_lap_timer.h b/src/main/pg/gps_lap_timer.h
+--- a/src/main/pg/gps_lap_timer.h
++++ b/src/main/pg/gps_lap_timer.h
+@@ -33,3 +33,8 @@
+ } gpsLapTimerConfig_t;
+ 
+ PG_DECLARE(gpsLapTimerConfig_t, gpsLapTimerConfig);
++
++#if defined(SIMULATOR_BUILD)
++// the gate latitude of a parked timer: no race, so the OSD hides its elements
++#define GPS_LAP_TIMER_GATE_PARKED_LAT 890000000
++#endif
+diff --git a/src/main/osd/osd_elements.c b/src/main/osd/osd_elements.c
+--- a/src/main/osd/osd_elements.c
++++ b/src/main/osd/osd_elements.c
+@@ -1504,6 +1504,12 @@
+ 
+ static void osdElementGpsLapTimeCurrent(osdElementParms_t *element)
+ {
++#if defined(SIMULATOR_BUILD)
++    if (gpsLapTimerConfig()->gateLat == GPS_LAP_TIMER_GATE_PARKED_LAT) {
++        element->drawElement = false;  // no race: no gate, no lap elements
++        return;
++    }
++#endif
+     if (gpsLapTimerData.timerRunning) {
+         osdFormatLapTime(element, gpsSol.time - gpsLapTimerData.timeOfLastLap, SYM_TOTAL_DISTANCE);
+     } else {
+@@ -1513,11 +1519,23 @@
+ 
+ static void osdElementGpsLapTimePrevious(osdElementParms_t *element)
+ {
++#if defined(SIMULATOR_BUILD)
++    if (gpsLapTimerConfig()->gateLat == GPS_LAP_TIMER_GATE_PARKED_LAT) {
++        element->drawElement = false;  // no race: no gate, no lap elements
++        return;
++    }
++#endif
+     osdFormatLapTime(element, gpsLapTimerData.previousLaps[0], SYM_PREV_LAP_TIME);
+ }
+ 
+ static void osdElementGpsLapTimeBest3(osdElementParms_t *element)
+ {
++#if defined(SIMULATOR_BUILD)
++    if (gpsLapTimerConfig()->gateLat == GPS_LAP_TIMER_GATE_PARKED_LAT) {
++        element->drawElement = false;  // no race: no gate, no lap elements
++        return;
++    }
++#endif
+     osdFormatLapTime(element, gpsLapTimerData.best3Consec, SYM_CHECKERED_FLAG);
+ }
+ #endif // GPS_LAP_TIMER

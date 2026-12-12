@@ -545,6 +545,13 @@ void bfb_gps_set_home(float east, float north, float up)
 
 void bfb_lap_timer_set_gate(float east, float north, float up, int reset)
 {
+    if (!isfinite(east)) {
+        /* parked: no race, the OSD hides the lap elements (patch 0038) */
+        gpsLapTimerConfigMutable()->gateLat = GPS_LAP_TIMER_GATE_PARKED_LAT;
+        gpsLapTimerConfigMutable()->gateLon = 0;
+        gpsLapTimerInit();
+        return;
+    }
     const gpsLocation_t gate = toLocation(east, north, up);
     /* the configuration too, so the CLI and the CMS menu show it; not saved */
     gpsLapTimerConfigMutable()->gateLat = gate.lat;
