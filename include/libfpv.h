@@ -1047,7 +1047,8 @@ FPV_API fpv_result fpv_gps_set_home(const float position[3]);
  * Without reset the gate moves and the laps stay, so a point-to-point race
  * can move it from the start to the finish once the timer runs. NULL parks
  * the timer (the default): no gate, no laps, and the OSD hides the three lap
- * elements, so they show only during a race. */
+ * elements, so they show only during a race. While the timer runs, the home
+ * arrow and distance point at the gate, unless fpv_gps_set_home set a home. */
 FPV_API fpv_result fpv_lap_timer_set_gate(const float position[3], int reset);
 
 /* ===========================================================================

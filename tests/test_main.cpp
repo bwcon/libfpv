@@ -617,6 +617,26 @@ void testLapTimerGate() {
     s.run(0.1f);
     const long lb = lat();
     CHECK(la != lb, "the gate moved: lat %ld then %ld", la, lb);
+    // the timer runs now (the drone left gate a's circle), which points the
+    // home arrow and distance at the gate, but not over a home the host set
+    o = nullptr;
+    CHECK(fpv_cli_exec(("set osd_home_dist_pos = " + std::to_string(1 | (5 << 5) | (1 << 11)) + "\nsave noreboot").c_str(), &o) == FPV_OK,
+          "home distance setup: %s", fpv_last_error());
+    fpv_free(o);
+    auto number = [&](int row) {
+        int n = 0;
+        for (int c = 1; c < 8; ++c) {
+            const int ch = s.f.osd[row * FPV_OSD_COLS + c];
+            if (ch >= '0' && ch <= '9') n = n * 10 + ch - '0';
+        }
+        return n;
+    };
+    const float home[3] = {0, 0, 100};
+    CHECK(fpv_gps_set_home(home) == FPV_OK, "set home: %s", fpv_last_error());
+    s.run(1.0f);
+    CHECK(number(3) > 0, "the lap timer runs: %d", number(3));
+    CHECK(std::abs(number(5) - 100) < 10, "the host's home wins over the gate 500 m away: %d", number(5));
+    fpv_gps_set_home(nullptr);
     CHECK(fpv_lap_timer_set_gate(nullptr, 1) == FPV_OK, "park: %s", fpv_last_error());
     s.run(0.1f);
     CHECK(lat() == 890000000, "parked: lat %ld", lat());

@@ -1,0 +1,27 @@
+diff --git a/src/main/osd/osd_elements.c b/src/main/osd/osd_elements.c
+--- a/src/main/osd/osd_elements.c
++++ b/src/main/osd/osd_elements.c
+@@ -1289,7 +1289,11 @@
+             int direction = GPS_directionToHome;
+ #ifdef USE_GPS_LAP_TIMER
+             // Override the "home" point to the start/finish location if the lap timer is running
++#if defined(SIMULATOR_BUILD)
++            if (gpsLapTimerData.timerRunning && !gpsHomeHeldByHost) {  // a home the host set stays home
++#else
+             if (gpsLapTimerData.timerRunning) {
++#endif
+                 direction = lrintf(gpsLapTimerData.dirToPoint * 0.1f); // Convert from centidegree to degree and round to nearest
+             }
+ #endif
+@@ -1312,7 +1316,11 @@
+         int distance = GPS_distanceToHome;
+ #ifdef USE_GPS_LAP_TIMER
+         // Change the "home" point to the start/finish location if the lap timer is running
++#if defined(SIMULATOR_BUILD)
++        if (gpsLapTimerData.timerRunning && !gpsHomeHeldByHost) {  // a home the host set stays home
++#else
+         if (gpsLapTimerData.timerRunning) {
++#endif
+             distance = lrintf(gpsLapTimerData.distToPointCM * 0.01f); // Round to nearest natural number
+         }
+ #endif
