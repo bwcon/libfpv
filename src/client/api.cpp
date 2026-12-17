@@ -1673,6 +1673,12 @@ FPV_API const char *fpv_preset_name(uint32_t i) {
     return (L.initialized && i < L.presets.size()) ? L.presets[i].name.c_str() : nullptr;
 }
 
+FPV_API const char *fpv_preset_selected(void) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    return L.initialized && !L.presets.empty() ? currentPreset().name.c_str() : nullptr;
+}
+
 FPV_API const char *fpv_preset_directory(void) {
     Lib &L = lib();
     return L.initialized ? L.presetDir.c_str() : nullptr;

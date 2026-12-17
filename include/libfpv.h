@@ -1839,6 +1839,9 @@ FPV_API void fpv_set_default_betaflight_diff(const char *diff_text);
 /* Physical presets (frame, motor, prop, battery, camera). */
 FPV_API uint32_t fpv_preset_count(void);
 FPV_API const char *fpv_preset_name(uint32_t index);
+/* The name of the preset that flies, or that flies next (the player's last
+ * choice, kept in settings.json). NULL before fpv_global_init. */
+FPV_API const char *fpv_preset_selected(void);
 /* Directory where JSON presets are read from (copied there on first run). */
 FPV_API const char *fpv_preset_directory(void);
 
