@@ -5669,6 +5669,19 @@ void testGameControls() {
     s.destroy();
 }
 
+// The radio setup the host draws, with no radio connected (its steps:
+// fpv_input_tests, with a fake one).
+static void testRadioSetupNoRadio() {
+    fpv_radio_setup s{};
+    CHECK(fpv_radio_setup_get(&s) == FPV_ERROR_ABI_MISMATCH, "struct_size required");
+    s.struct_size = sizeof s;
+    CHECK(fpv_radio_setup_start() == FPV_ERROR_NOT_FOUND, "no radio: %s", fpv_last_error());
+    CHECK(fpv_radio_setup_next() == FPV_ERROR_NOT_FOUND, "next without a setup");
+    CHECK(fpv_radio_setup_get(&s) == FPV_OK && !s.active && !s.done && s.step == FPV_RADIO_SETUP_NONE &&
+              s.struct_size == sizeof s, "nothing under way");
+    CHECK(fpv_radio_setup_cancel() == FPV_OK, "cancel with nothing to cancel");
+}
+
 int main(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // keep output if a test crashes
     std::string filter = argc > 1 ? argv[1] : "";
@@ -5767,6 +5780,7 @@ int main(int argc, char **argv) {
         {"cargo", testCargo},
         {"cargo_on_line", testCargoOnLine},
         {"game_controls", testGameControls},
+        {"radio_setup_no_radio", testRadioSetupNoRadio},
 #if defined(LIBFPV_KAMIKAZE)
         {"kamikaze_arming_block", testKamikazeArmingBlock},
         {"kamikaze_impact", testKamikazeImpact},

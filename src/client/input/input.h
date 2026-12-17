@@ -87,6 +87,20 @@ inline float switchPositionOf(const DeviceMapping &m, const ChannelBinding &b, f
 // AUX channel `c` (bound to an axis), see switchPositionOf.
 inline float switchPosition(const DeviceMapping &m, int c, float raw) { return switchPositionOf(m, m.channels[c], raw); }
 
+// A stick binding's value -1..1 from the raw axis value.
+inline float applyCalibration(const ChannelBinding &b, float raw) {
+    float v;
+    if (raw >= b.center) {
+        float span = b.max - b.center;
+        v = span > 1e-4f ? (raw - b.center) / span : 0.0f;
+    } else {
+        float span = b.center - b.min;
+        v = span > 1e-4f ? (raw - b.center) / span : 0.0f;
+    }
+    v = std::clamp(v, -1.0f, 1.0f);
+    return b.inverted ? -v : v;
+}
+
 // --- game controls (fpv_controls_set) ------------------------------------------
 
 // fpv_control_kind. An instant action happens once per press (on a radio
@@ -228,6 +242,7 @@ constexpr float kDefaultKeyboardYawExpo = 4.0f;
 struct InputStatus {
     InputSource source = InputSource::None;
     std::string deviceName;
+    std::string radioGuid;       // the set-up radio that flies, empty: none
     bool needsSetup = false;
     // the radio in use is set up but has no bomb arm or explode switch, and
     // the game wants them (setBombSwitchesRequired)

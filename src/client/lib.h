@@ -12,6 +12,7 @@
 #include "config/preset.h"
 #include "input/input.h"
 #include "libfpv.h"
+#include "overlay/radio_setup.h"
 #include "fpv_math.h"
 #include "simapi/portal.h"
 #include "simapi/server.h"
@@ -138,6 +139,7 @@ struct Lib {
         std::vector<std::pair<double, double>> history;  // (host, sim)
     } frameClock;
     InputManager input;
+    RadioSetup radioSetup{input};  // the one the host draws (fpv_radio_setup_*)
     // The simulation: Betaflight, the flight model, the real-time loop
     // (simapi/server.h). Never reached any other way. Split builds run it
     // in libfpv-server, started on first use.

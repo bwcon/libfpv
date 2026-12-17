@@ -1392,6 +1392,82 @@ FPV_API fpv_result fpv_input_get_status(fpv_input_status *status);
 FPV_API void fpv_input_set_channels(const float *channels, uint32_t count);
 FPV_API void fpv_input_clear_channels(void);
 
+/* ---------------------------------------------------------------------------
+ * Radio setup drawn by the host
+ *
+ * The overlay's guided radio setup (F8 > Radio) for a game that draws it in
+ * its own menus: libfpv finds the axes and switches and writes the texts,
+ * the host draws them and passes on the buttons. Start it, call
+ * fpv_radio_setup_get every frame (the setup only reads the radio there),
+ * and call next, skip, back or cancel as the player presses them. The last
+ * step saves the radio as the overlay does. Until then the sticks fly
+ * nothing. The overlay need not be open, and only one of the two sets up a
+ * radio at a time. See docs/INTEGRATION.md#your-own-radio-setup-screen.
+ * ------------------------------------------------------------------------ */
+
+typedef enum fpv_radio_setup_step {
+    FPV_RADIO_SETUP_NONE = 0,       /* no setup */
+    FPV_RADIO_SETUP_REST = 1,       /* sticks and switches at their start */
+    FPV_RADIO_SETUP_THROTTLE = 2,
+    FPV_RADIO_SETUP_YAW = 3,
+    FPV_RADIO_SETUP_PITCH = 4,
+    FPV_RADIO_SETUP_ROLL = 5,
+    FPV_RADIO_SETUP_CALIBRATE = 6,  /* both sticks round their full range */
+    FPV_RADIO_SETUP_ARM = 7,        /* the switches; all but this one optional */
+    FPV_RADIO_SETUP_ANGLE = 8,
+    FPV_RADIO_SETUP_BEEPER = 9,
+    FPV_RADIO_SETUP_TURTLE = 10,
+    FPV_RADIO_SETUP_AIR_MODE = 11,
+    FPV_RADIO_SETUP_OSD_OFF = 12,
+    FPV_RADIO_SETUP_DONE = 100      /* saved */
+} fpv_radio_setup_step;
+
+typedef struct fpv_radio_setup {
+    uint32_t struct_size;
+    int active;                 /* a setup is under way */
+    int done;                   /* the last one finished and is saved (until
+                                   the next start, or cancel); active is 0 */
+    fpv_radio_setup_step step;
+    float progress;             /* 0..1 */
+    char device_name[128];
+    char title[64];             /* the step, in a few words */
+    char instruction[384];      /* what the player does now */
+    int detected;               /* the stick or switch was seen: Next works
+                                   (REST and CALIBRATE have none to see) */
+    char detected_label[64];    /* "axis 3, reversed" */
+    int can_skip;               /* an optional step */
+    int momentary_choice;       /* offer "It's a button, not a switch" */
+    int momentary;              /* its state (fpv_radio_setup_set_momentary) */
+    char conflict[160];         /* the switch just moved is used already, and
+                                   by what ("" = no conflict): offer
+                                   fpv_radio_setup_take_conflict */
+    char hint[160];             /* why Next was refused, or that the radio is
+                                   unplugged ("" = nothing) */
+    float sticks[4];            /* throttle, yaw, pitch, roll, -1..1 (up and
+                                   right positive) once mapped; until then
+                                   the radio's first four axes as they are */
+} fpv_radio_setup;
+
+/* Starts the full setup of the connected radio: the one in use, else the
+ * first that needs setup, else the first. While one runs, it starts over.
+ * FPV_ERROR_NOT_FOUND: no radio. FPV_ERROR_BUSY: the overlay is setting one
+ * up. */
+FPV_API fpv_result fpv_radio_setup_start(void);
+FPV_API fpv_result fpv_radio_setup_get(fpv_radio_setup *out);
+/* FPV_ERROR_NOT_FOUND without a setup under way, FPV_ERROR_INVALID_ARGUMENT
+ * when the step refuses it (the reason in `hint` and fpv_last_error). */
+FPV_API fpv_result fpv_radio_setup_next(void);
+FPV_API fpv_result fpv_radio_setup_skip(void);
+FPV_API fpv_result fpv_radio_setup_back(void);
+/* A switch step: the control is a push button (or a spring-loaded switch),
+ * pressed once and let go. In flight each press turns it on or off. */
+FPV_API fpv_result fpv_radio_setup_set_momentary(int momentary);
+/* Uses the switch in `conflict` for this step and goes on: `replace` takes
+ * it from what used it, 0 keeps it for both. */
+FPV_API fpv_result fpv_radio_setup_take_conflict(int replace);
+/* Ends the setup, nothing saved; after a finished one, clears `done`. */
+FPV_API fpv_result fpv_radio_setup_cancel(void);
+
 /* Keys, as forwarded by the host. Letters/digits use their ASCII uppercase
  * code ('A', '0'); the rest use these values. Letters and digits name a
  * physical key position on a US QWERTY keyboard, not the label on the key:

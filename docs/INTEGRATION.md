@@ -2124,6 +2124,44 @@ own:
   who already set up the radio for another libfpv game can copy that file
   into the new game's data folder.
 
+#### Your own radio setup screen
+
+The guided radio setup in F8 > Radio needs no work from the game. A game
+that wants it in its own menus draws it from `fpv_radio_setup_get`: libfpv
+finds the sticks and switches and writes the texts, the game draws them.
+
+```c
+fpv_radio_setup_start();              /* the menu item; an error: no radio */
+
+/* every frame while the screen is up */
+fpv_radio_setup s = {0};
+s.struct_size = sizeof s;
+fpv_radio_setup_get(&s);
+draw(s.title, s.instruction, s.progress, s.sticks, s.hint);
+if (next_pressed) fpv_radio_setup_next();
+if (s.can_skip && skip_pressed) fpv_radio_setup_skip();
+if (s.done) close_screen();           /* saved, the radio flies */
+```
+
+- **Call `fpv_radio_setup_get` every frame**: the setup reads the radio only
+  there. `fpv_radio_setup_next` is refused until `detected` is set (the
+  steps with the sticks at rest and the full sweep have nothing to detect);
+  `hint` then says what is missing.
+- Name the buttons Next, Skip and Back: the instructions do.
+- With `momentary_choice`, show a box "It's a button, not a switch"
+  (`fpv_radio_setup_set_momentary`). Without it a push button is only seen
+  while it is held.
+- `conflict` is set when the player moves a switch that does something else
+  already. Offer "Use it for both" (`fpv_radio_setup_take_conflict(0)`) and
+  "Replace" (`1`); moving a free switch clears it.
+- **Call `fpv_radio_setup_cancel` when the player leaves the screen.** A
+  setup under way holds the sticks at idle, so the drone would not fly.
+- The overlay and the game never set up a radio at the same time: `start`
+  returns `FPV_ERROR_BUSY` while the overlay's setup is under way (also with
+  the overlay closed), and F8 > Radio offers only to cancel the game's.
+- The setup covers the sticks and flight modes. [Game controls](#game-controls)
+  stay in F8, and the ones that still fit are kept.
+
 ### Spawning, flights and the world around the drone
 
 - **Ignore the first frames after `fpv_drone_create`.** They can still

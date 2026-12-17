@@ -47,6 +47,10 @@ public:
     const fpv_draw_data *render(float dt);
     bool fontTexture(fpv_texture &out);
 
+    // A radio setup is under way here (also with the overlay closed), not yet saved.
+    bool settingUpRadio() const {
+        return m_wizard.active() && !(m_wizard.step() == RadioWizard::Step::Done && m_wizardSaved);
+    }
     // Opens the radio wizard automatically for a newly seen unmapped radio.
     void notifyUnmappedRadio(const std::string &guid);
 

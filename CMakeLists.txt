@@ -193,6 +193,8 @@ set(LIBFPV_CLIENT_SOURCES
   src/client/input/web_backend.cpp
   src/client/input/vita_backend.cpp
   src/client/osd/osd.cpp
+  src/client/overlay/radio_wizard.cpp
+  src/client/overlay/radio_setup.cpp
   src/client/config/edgetx.cpp
   src/client/audio/synth.cpp
   src/client/util/platform.cpp
@@ -416,8 +418,7 @@ if(LIBFPV_WITH_OVERLAY)
   target_sources(fpv PRIVATE
     ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp
     ${IMGUI_DIR}/imgui_tables.cpp ${IMGUI_DIR}/imgui_widgets.cpp
-    src/client/overlay/overlay.cpp src/client/overlay/bf_cache.cpp src/client/overlay/radio_wizard.cpp
-    src/client/overlay/collision_view.cpp)
+    src/client/overlay/overlay.cpp src/client/overlay/bf_cache.cpp src/client/overlay/collision_view.cpp)
   target_include_directories(fpv PRIVATE ${IMGUI_DIR})
   # 32-bit indices: the collision view draws far more than 65536 vertices
   # in one list, and fpv_draw_cmd indices are 32-bit anyway

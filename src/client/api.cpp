@@ -15,6 +15,7 @@
 #include "config/bf_config.h"
 #include "lib.h"
 #include "osd/osd.h"
+#include "overlay/overlay.h"
 #include "nlohmann/json.hpp"
 #include "util/embedded.h"
 #include "util/fs.h"
@@ -792,6 +793,7 @@ FPV_API void fpv_global_terminate(void) {
     std::lock_guard<std::recursive_mutex> lock(L.mutex);
     if (!L.initialized) return;
     L.server->stop();
+    L.radioSetup.cancel();
     L.droneExists = false;
     L.drone.magic = 0;
     saveSettings();
@@ -1552,6 +1554,54 @@ FPV_API void fpv_input_set_channels(const float *ch, uint32_t count) {
 }
 
 FPV_API void fpv_input_clear_channels(void) { lib().input.clearHostChannels(); }
+
+FPV_API fpv_result fpv_radio_setup_start(void) {
+    REQUIRE_INIT();
+    if (overlay().settingUpRadio())
+        return setError(FPV_ERROR_BUSY, "the overlay is setting up a radio: finish or cancel it there first");
+    L.server->pump();
+    if (!L.radioSetup.start()) return setError(FPV_ERROR_NOT_FOUND, "no radio is connected");
+    return FPV_OK;
+}
+
+FPV_API fpv_result fpv_radio_setup_get(fpv_radio_setup *out) {
+    REQUIRE_INIT();
+    if (!out || out->struct_size < offsetof(fpv_radio_setup, sticks) + sizeof(out->sticks))
+        return setError(FPV_ERROR_ABI_MISMATCH, "set out->struct_size = sizeof(fpv_radio_setup)");
+    L.server->pump();  // browsers: live sticks with no drone
+    fpv_radio_setup s;
+    L.radioSetup.get(s);
+    s.struct_size = std::min<uint32_t>(out->struct_size, sizeof(s));
+    memcpy(out, &s, s.struct_size);
+    return FPV_OK;
+}
+
+static fpv_result radioSetupDo(bool (*action)(RadioSetup &, int), int arg = 0) {
+    REQUIRE_INIT();
+    if (!L.radioSetup.active()) return setError(FPV_ERROR_NOT_FOUND, "no radio setup is running (fpv_radio_setup_start)");
+    if (!action(L.radioSetup, arg)) return setError(FPV_ERROR_INVALID_ARGUMENT, "%s", L.radioSetup.hint().c_str());
+    return FPV_OK;
+}
+FPV_API fpv_result fpv_radio_setup_next(void) {
+    return radioSetupDo([](RadioSetup &s, int) { return s.next(); });
+}
+FPV_API fpv_result fpv_radio_setup_skip(void) {
+    return radioSetupDo([](RadioSetup &s, int) { return s.skip(); });
+}
+FPV_API fpv_result fpv_radio_setup_back(void) {
+    return radioSetupDo([](RadioSetup &s, int) { return s.back(); });
+}
+FPV_API fpv_result fpv_radio_setup_set_momentary(int momentary) {
+    return radioSetupDo([](RadioSetup &s, int on) { return s.setMomentary(on != 0); }, momentary);
+}
+FPV_API fpv_result fpv_radio_setup_take_conflict(int replace) {
+    return radioSetupDo([](RadioSetup &s, int r) { return s.takeConflict(r != 0); }, replace);
+}
+FPV_API fpv_result fpv_radio_setup_cancel(void) {
+    REQUIRE_INIT();
+    L.radioSetup.cancel();
+    return FPV_OK;
+}
 
 // --- configuration -------------------------------------------------------------
 

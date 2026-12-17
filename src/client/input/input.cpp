@@ -323,19 +323,6 @@ void InputManager::updateControls(const RawDevice *radio, const DeviceMapping *m
 
 // --- mapping ---------------------------------------------------------------
 
-static float applyCalibration(const ChannelBinding &b, float raw) {
-    float v;
-    if (raw >= b.center) {
-        float span = b.max - b.center;
-        v = span > 1e-4f ? (raw - b.center) / span : 0.0f;
-    } else {
-        float span = b.center - b.min;
-        v = span > 1e-4f ? (raw - b.center) / span : 0.0f;
-    }
-    v = std::clamp(v, -1.0f, 1.0f);
-    return b.inverted ? -v : v;
-}
-
 bool InputManager::mapRadio(const RawDevice &d, const DeviceMapping &m, float out[kChannelCount]) {
     if (m_toggleGuid != m.guid) {
         m_toggleGuid = m.guid;
@@ -548,6 +535,7 @@ void InputManager::update(double wallTime, float dt, float out[kChannelCount], b
             mapRadio(*radio, *radioMap, ch);
             st.source = InputSource::Radio;
             st.deviceName = radio->name;
+            st.radioGuid = radio->guid;
 #if defined(LIBFPV_KAMIKAZE)
             if (m_bombRequired) {
                 auto unbound = [](const ChannelBinding &b) { return b.axis < 0 && b.button < 0; };

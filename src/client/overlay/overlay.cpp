@@ -727,43 +727,7 @@ void Overlay::wizardUi(const std::vector<RawDevice> &devs) {
     if (m_wizard.step() == RadioWizard::Step::Done) {
         if (!m_wizardSaved) {
             // persisted once; flight input switches to the mapped radio
-            DeviceMapping m = m_wizard.mapping();
-            if (m_wizard.controlsOnly()) {
-                // only the controls set up here change, whatever else is set up now
-                DeviceMapping cur;
-                if (L.input.getMapping(m.guid, cur)) {
-                    std::vector<std::string> names;
-                    for (const ControlDesc &c : m_wizard.controlsBeingSetUp()) names.push_back(c.name);
-                    RadioWizard::mergeControls(cur, m, names, false);
-                    m = cur;
-                }
-            } else {
-                // a new full setup keeps the game controls (of every game) that still fit
-#if defined(LIBFPV_KAMIKAZE)
-                if (!m_wizard.bombSwitchesOnly())
-#endif
-                    RadioWizard::mergeControls(m, m_previousMapping, RadioWizard::controlNames(m_previousMapping),
-                                               true);
-            }
-#if defined(LIBFPV_KAMIKAZE)
-            if (m_wizard.controlsOnly()) {
-            } else if (m_wizard.bombSwitchesOnly()) {
-                // only AUX7 / AUX8 change, whatever else is set up now
-                DeviceMapping cur;
-                if (L.input.getMapping(m.guid, cur)) {
-                    RadioWizard::mergeBombSwitches(cur, m, false);
-                    m = cur;
-                }
-            } else if (!m_wizard.withBombSwitches()) {
-                // a new full setup keeps the bomb switches that still fit
-                // (one that asked for them has them, or the player skipped them)
-                RadioWizard::mergeBombSwitches(m, m_previousMapping, true);
-            }
-#endif
-            // what a "Replace" unbound, also outside the part merged above
-            m_wizard.applyReplaced(m);
-            L.input.setMapping(m);
-            L.input.setWizardActive(false);
+            saveRadioSetup(L.input, m_wizard, m_previousMapping);
             m_wizardSaved = true;
         }
         if (m_wizard.controlsOnly()) controlStates();
@@ -942,7 +906,18 @@ void channelEditor(InputManager &in, const RawDevice &d, DeviceMapping m) {
 
 }  // namespace
 
+// The host's own setup screen (fpv_radio_setup_start) sets a radio up: no
+// second setup here. True while it does.
+static bool hostSetupNotice() {
+    Lib &L = lib();
+    if (!L.radioSetup.active()) return false;
+    ImGui::TextWrapped("A radio is being set up in the game's own setup screen.");
+    if (ImGui::SmallButton("Cancel that setup")) L.radioSetup.cancel();
+    return true;
+}
+
 void Overlay::tabRadio() {
+    if (hostSetupNotice()) return;
     Lib &L = lib();
     std::vector<RawDevice> devs = L.input.devicesSnapshot();
 #if defined(LIBFPV_KAMIKAZE)
@@ -1057,6 +1032,10 @@ void Overlay::tabRadio() {
 
 void Overlay::startControlSetup(const RawDevice &dev, const std::vector<ControlDesc> &controls) {
     Lib &L = lib();
+    if (L.radioSetup.active()) {
+        m_requestTab = &Overlay::tabRadio;  // it says why
+        return;
+    }
     DeviceMapping cur;
     if (!L.input.getMapping(dev.guid, cur) || !cur.complete) return;
     m_wizard.startControls(dev, cur, controls);
@@ -1316,6 +1295,7 @@ void Overlay::tabKamikaze() {
     sectionTitle("Bomb switches (radio)");
     ImGui::TextWrapped("Bomb arm (AUX7) and explode (AUX8) on your radio. This only sets up these two switches; the "
                        "rest of the radio setup (Radio tab) stays as it is.");
+    if (hostSetupNotice()) return;
     std::vector<RawDevice> devs = L.input.devicesSnapshot();
     // a finished (saved) radio setup only waits for "Finish" (closing the
     // overlay keeps it): it doesn't hold the bomb switch setup
@@ -3550,8 +3530,9 @@ void Overlay::touchScroll() {
 
 const fpv_draw_data *Overlay::render(float dt) {
     Lib &L = lib();
-    // a newly connected, unmapped radio opens the setup wizard once
-    if (L.initialized) {
+    // a newly connected, unmapped radio opens the setup wizard once (not over
+    // the host's own setup screen)
+    if (L.initialized && !L.radioSetup.active()) {
         InputStatus st = L.input.status();
         if (st.needsSetup) {
             for (auto &d : L.input.devicesSnapshot()) {
