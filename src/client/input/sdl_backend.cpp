@@ -68,7 +68,7 @@ public:
             if (!d.joy) continue;
             char guid[64];
             SDL_GUIDToString(SDL_GetJoystickGUID(d.joy), guid, sizeof guid);
-            d.guid = guid;
+            d.guid = stableGuid(guid);
             const char *name = SDL_GetJoystickName(d.joy);
             d.name = name ? name : "Joystick";
             int axes = SDL_GetNumJoystickAxes(d.joy);

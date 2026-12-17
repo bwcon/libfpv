@@ -46,6 +46,11 @@ struct ChannelBinding {
     float switchOff() const { return inverted ? max : min; }
 };
 
+// SDL's device id without the checksum of its name (bytes 2 and 3). One radio
+// can report a slightly different name after it is plugged in again, and would
+// need its setup again.
+std::string stableGuid(std::string guid);
+
 struct DeviceMapping {
     std::string guid;
     std::string name;

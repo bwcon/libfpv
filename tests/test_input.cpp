@@ -114,6 +114,21 @@ int main() {
         reread.setDataDir(dir.string());
         CHECK(reread.getMapping(r.guid, back) && back.channels[kAux2].analog, "range kept in the mappings file");
     }
+    {  // the same radio under two names: SDL puts a checksum of the name into the id
+        const std::string first = "030063cd830400002057000000000000", again = "03006a97830400002057000000000000";
+        CHECK(stableGuid(first) == stableGuid(again), "%s", stableGuid(again).c_str());
+        CHECK(stableGuid(first) != stableGuid("030063cd830400002157000000000000"), "another product");
+        fs::remove(dir / "radio_mappings.json");
+        std::FILE *f = std::fopen((dir / "radio_mappings.json").string().c_str(), "wb");
+        std::fprintf(f, "{\"version\":1,\"preferred\":\"%s\",\"devices\":[{\"guid\":\"%s\",\"name\":\"old\",\"complete\":true,\"channels\":[]},"
+                        "{\"guid\":\"%s\",\"name\":\"new\",\"complete\":true,\"channels\":[]}]}", first.c_str(), first.c_str(), again.c_str());
+        std::fclose(f);
+        InputManager im;
+        im.setDataDir(dir.string());
+        DeviceMapping m;
+        CHECK(im.getMapping(stableGuid(first), m) && m.name == "new", "the newer setup stays");
+        CHECK(im.preferredGuid() == stableGuid(again), "still the chosen radio");
+    }
     fs::remove_all(dir);
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

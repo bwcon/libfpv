@@ -92,6 +92,11 @@ void InputManager::key(int key, bool down) {
 
 // --- persistence ---------------------------------------------------------
 
+std::string stableGuid(std::string guid) {
+    if (guid.size() == 32) guid.replace(4, 4, "0000");
+    return guid;
+}
+
 void InputManager::loadMappings() {
     m_mappings.clear();
     if (m_dataDir.empty()) return;
@@ -99,11 +104,11 @@ void InputManager::loadMappings() {
     if (!readTextFile(pathFromUtf8(m_dataDir) / "radio_mappings.json", text)) return;
     try {
         json j = json::parse(text);
-        m_preferredGuid = j.value("preferred", "");
+        m_preferredGuid = stableGuid(j.value("preferred", ""));
         m_preferredName = j.value("preferredName", "");
         for (auto &jm : j.at("devices")) {
             DeviceMapping m;
-            m.guid = jm.value("guid", "");
+            m.guid = stableGuid(jm.value("guid", ""));
             m.name = jm.value("name", "");
             m.complete = jm.value("complete", false);
             auto readBinding = [](const json &jb) {
@@ -124,7 +129,11 @@ void InputManager::loadMappings() {
             auto ctl = jm.find("controls");
             if (ctl != jm.end() && ctl->is_object())
                 for (auto it = ctl->begin(); it != ctl->end(); ++it) m.controls[it.key()] = readBinding(it.value());
-            if (!m.guid.empty()) m_mappings.push_back(m);
+            if (m.guid.empty()) continue;
+            // set up twice under two names: the newer one
+            auto same = std::find_if(m_mappings.begin(), m_mappings.end(), [&](auto &o) { return o.guid == m.guid; });
+            if (same == m_mappings.end()) m_mappings.push_back(m);
+            else if (m.complete || !same->complete) *same = m;
         }
     } catch (const std::exception &e) {
         FPV_LOGW("radio_mappings.json ignored: %s", e.what());
