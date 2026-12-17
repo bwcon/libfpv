@@ -10,6 +10,7 @@
 #include <cstring>
 #include <filesystem>
 #include <iterator>
+#include <set>
 #include <sstream>
 
 #include "config/bf_config.h"
@@ -1667,16 +1668,23 @@ FPV_API uint32_t fpv_preset_count(void) {
     return L.initialized ? (uint32_t)L.presets.size() : 0;
 }
 
+// The host may still read a name when the overlay reads the presets again on
+// another thread, so names handed out stay. Call with L.mutex held.
+static const char *keptName(const std::string &name) {
+    static std::set<std::string> names;
+    return names.insert(name).first->c_str();
+}
+
 FPV_API const char *fpv_preset_name(uint32_t i) {
     Lib &L = lib();
     std::lock_guard<std::recursive_mutex> lock(L.mutex);
-    return (L.initialized && i < L.presets.size()) ? L.presets[i].name.c_str() : nullptr;
+    return L.initialized && i < L.presets.size() ? keptName(L.presets[i].name) : nullptr;
 }
 
 FPV_API const char *fpv_preset_selected(void) {
     Lib &L = lib();
     std::lock_guard<std::recursive_mutex> lock(L.mutex);
-    return L.initialized && !L.presets.empty() ? currentPreset().name.c_str() : nullptr;
+    return L.initialized && !L.presets.empty() ? keptName(currentPreset().name) : nullptr;
 }
 
 FPV_API const char *fpv_preset_directory(void) {
