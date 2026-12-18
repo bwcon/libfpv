@@ -331,7 +331,9 @@ const fpv_draw_data *OsdRenderer::drawData(const uint8_t *osd, float width, floa
     float cw = hd || fitted ? (vw - 2 * marginX) / cols : vw * (24.0f / 720.0f);
     float ch = hd || fitted ? (vh - 2 * marginY) / rows : ntsc ? vh * (18.0f / 240.0f) : vh / FPV_OSD_ROWS;
     DrawListStorage &l = m_buffer.newList();
-    const Source src = source(hd);
+    // a host's analog look over the HD canvas (picked while armed, when the
+    // video system cannot change yet): the analog font on the canvas' cells
+    const Source src = source(style == FPV_OSD_STYLE_HD);
     const int gw = src.glyphW, gh = src.glyphH, texW = src.texW, texH = src.texH;
     // Each glyph goes in font pixel by font pixel, as the analog video
     // renderers' OSD chip picture does: a quad per run of same-coloured font
@@ -418,7 +420,7 @@ void OsdRenderer::rasterize(const uint8_t *osd, uint8_t *rgba, uint32_t width, u
     for (uint32_t y = 0; y < height; y++) std::memset(rgba + (size_t)y * stride, 0, (size_t)width * 4);
     const fpv_draw_data *dd = drawData(osd, (float)width, (float)height, style, rows, ntscLines, aspect, true, cols);
     if (!dd->list_count) return;
-    const Source src = source(style == FPV_OSD_STYLE_HD || cols > FPV_OSD_COLS);
+    const Source src = source(style == FPV_OSD_STYLE_HD);
     const fpv_draw_list &l = dd->lists[0];
     // every run of font pixels is an axis-aligned quad (4 vertices) of one
     // texel's colour; it covers the pixels whose centres lie inside it, so

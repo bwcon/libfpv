@@ -90,6 +90,13 @@ public:
     float progress() const;             // 0..1 over the steps
 
     const DeviceMapping &mapping() const { return m_mapping; }
+    // The stick that the current step sets up as `channel`, bound the way Next
+    // would bind it, for a picture that moves with it: from the first time the
+    // step saw it, also while it is back near its rest. axis < 0: not seen yet,
+    // or another step.
+    ChannelBinding liveStick(int channel) const {
+        return m_active && channel >= 0 && channelForStep(m_step) == channel ? m_stick : ChannelBinding{};
+    }
 
     // Switch steps: the control is a push button (or a momentary switch),
     // pressed rather than held. Detection keeps what it saw after the
@@ -152,6 +159,8 @@ private:
     std::vector<float> m_min, m_max;
     int m_candidate = -1;  // axis index, or 1000 + button
     float m_candidateValue = 0;
+    ChannelBinding m_stick;              // liveStick()
+    ChannelBinding stickBinding() const;  // of the candidate axis, on a stick step
     bool m_momentary = false;  // the current switch step is a push button
     std::vector<ControlDesc> m_controls;  // startControls: the ones to set up
     size_t m_controlIndex = 0;

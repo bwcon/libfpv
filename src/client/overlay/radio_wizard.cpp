@@ -377,6 +377,7 @@ void RadioWizard::update(const RawDevice &dev) {
         m_stepAxes = m_lastAxes.empty() ? dev.axes : m_lastAxes;
         m_stepButtons = m_lastAxes.empty() ? dev.buttons : m_lastButtons;
         m_conflict = -1;
+        m_stick = ChannelBinding{};
         m_axisMoved.assign(m_stepAxes.size(), 0);
         m_buttonMoved.assign(m_stepButtons.size(), 0);
     }
@@ -404,6 +405,7 @@ void RadioWizard::update(const RawDevice &dev) {
         int prev = m_candidate;
         float prevValue = m_candidateValue;
         detectAxis(dev, sw);
+        if (!sw && m_candidate >= 0) m_stick = stickBinding();
         if (sw && momentary() && prev >= 0) {
             // a button springs back: keep what was pressed, at its furthest
             if (m_candidate < 0 ||
@@ -419,6 +421,16 @@ void RadioWizard::update(const RawDevice &dev) {
             m_max[i] = std::max(m_max[i], dev.axes[i]);
         }
     }
+}
+
+ChannelBinding RadioWizard::stickBinding() const {
+    ChannelBinding b;
+    b.axis = m_candidate;
+    b.center = m_rest[b.axis];
+    b.inverted = m_candidateValue <= b.center;  // the requested direction (up/right) must read +1
+    b.min = -1;
+    b.max = 1;
+    return b;
 }
 
 bool RadioWizard::next(std::string &hint) {
@@ -514,21 +526,16 @@ bool RadioWizard::next(std::string &hint) {
         // the switch is "on" in its current (flipped) position
         b.inverted = m_candidateValue < 0.5f;
     } else {
-        b.axis = m_candidate;
-        float rest = m_rest[b.axis];
-        bool positive = m_candidateValue > rest;
         if (m_step >= Step::ArmSwitch) {
+            b.axis = m_candidate;
+            float rest = m_rest[b.axis];
             // switch: "on" where it is now; endpoints are rest and now
-            b.inverted = !positive;
+            b.inverted = m_candidateValue <= rest;
             b.min = std::min(rest, m_candidateValue);
             b.max = std::max(rest, m_candidateValue);
             b.center = 0.5f * (b.min + b.max);
         } else {
-            // stick: requested direction (up/right) must read +1
-            b.inverted = !positive;
-            b.min = -1;
-            b.max = 1;
-            b.center = rest;
+            b = stickBinding();
         }
     }
     m_candidate = -1;

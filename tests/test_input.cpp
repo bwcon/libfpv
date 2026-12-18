@@ -118,6 +118,17 @@ static void testRadioSetup(const std::string &dir) {
     CHECK(!setup.skip() && !setup.setMomentary(true) && !setup.takeConflict(true), "a stick has none of these");
     struct { int axis; float up, rest; } const sticks[] = {{2, 1, -1}, {3, -1, 0}, {1, 1, 0}, {0, 1, 0}};
     for (auto &k : sticks) {
+        // the stick of this step moves in the picture before Next, the later ones rest
+        const int i = (int)(&k - sticks);
+        read();
+        CHECK(s.sticks[i] == (i ? 0.0f : -1.0f), "stick %d rests until it is seen: %.2f", i, s.sticks[i]);
+        d.axes[k.axis] = 0.8f * k.up;
+        read();
+        CHECK(std::fabs(s.sticks[i] - 0.8f) < 1e-3f, "stick %d moves in its own step: %.2f", i, s.sticks[i]);
+        for (int j = i + 1; j < 4; j++) CHECK(s.sticks[j] == 0, "stick %d rests in step %d: %.2f", j, i, s.sticks[j]);
+        d.axes[k.axis] = k.rest + 0.1f * (k.up - k.rest);
+        read();
+        CHECK(!s.detected && std::fabs(s.sticks[i] - (i ? 0.1f : -0.8f)) < 1e-3f, "stick %d on its way back: %.2f", i, s.sticks[i]);
         d.axes[k.axis] = k.up;
         read();
         CHECK(s.detected && s.detected_label[0] && !s.hint[0], "axis %d seen", k.axis);

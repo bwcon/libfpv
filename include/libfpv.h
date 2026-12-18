@@ -1444,8 +1444,10 @@ typedef struct fpv_radio_setup {
     char hint[160];             /* why Next was refused, or that the radio is
                                    unplugged ("" = nothing) */
     float sticks[4];            /* throttle, yaw, pitch, roll, -1..1 (up and
-                                   right positive) once mapped; until then
-                                   at rest (throttle -1, the others 0) */
+                                   right positive) once mapped, and the one
+                                   this step sets up as soon as it is seen;
+                                   until then at rest (throttle -1, the
+                                   others 0) */
 } fpv_radio_setup;
 
 /* Starts the full setup of the connected radio: the one in use, else the
@@ -1747,7 +1749,9 @@ FPV_API fpv_result fpv_camera_set_uptilt(float degrees);
 /* The player's OSD look, as picked in the overlay's OSD tab and saved in
  * settings.json (FPV_OSD_STYLE_ANALOG until changed). Hosts pass it to
  * fpv_osd_draw_data. The setter is for a host's own hotkey or menu; it
- * saves the choice and the overlay shows it. Any thread. */
+ * saves the choice and the overlay shows it. The video system changes with
+ * it and Betaflight restarts, so it does nothing while the drone is armed:
+ * read the style back, and set it again after the disarm. Any thread. */
 FPV_API fpv_osd_style fpv_osd_get_style(void);
 FPV_API void fpv_osd_set_style(fpv_osd_style style);
 
