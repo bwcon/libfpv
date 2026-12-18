@@ -246,6 +246,26 @@ void testCameraFov() {
     CHECK(fpv_camera_set_fov(0) == FPV_OK && fpv_camera_get_fov() == preset, "0 back to the preset's");
 }
 
+// The uptilt setter: 0..70, -1 back to the preset's, and Betaflight's FPV
+// camera angle follows it (disarmed).
+void testCameraUptilt() {
+    Session s;
+    float p[3] = {0, 0, 0};
+    s.spawn(p);
+    s.run(0.3f);
+    const float preset = fpv_camera_get_uptilt();
+    CHECK(preset >= 0 && preset <= 70, "preset uptilt %.1f", preset);
+    CHECK(fpv_camera_set_uptilt(42) == FPV_OK && fpv_camera_get_uptilt() == 42, "set 42: %.1f", fpv_camera_get_uptilt());
+    char *out = nullptr;
+    fpv_cli_exec("get fpv_mix_degrees", &out);
+    std::string got = out ? out : "";
+    fpv_free(out);
+    CHECK(got.find("fpv_mix_degrees = 42") != std::string::npos, "Betaflight's camera angle follows: %s", got.c_str());
+    CHECK(fpv_camera_set_uptilt(80) == FPV_ERROR_INVALID_ARGUMENT && fpv_camera_get_uptilt() == 42, "80 rejected");
+    CHECK(fpv_camera_set_uptilt(-1) == FPV_OK && fpv_camera_get_uptilt() == preset, "-1 back to the preset's");
+    s.destroy();
+}
+
 // The chase camera sits chaseDistance behind and chaseHeight above the drone
 // (settings.json, the overlay's Camera page), within the sliders' ranges.
 void testChaseCamera() {
@@ -2741,6 +2761,55 @@ void testThreadedMode() {
     fpv_drone_tick(d, 0.016f, &f);
     std::printf("    auto-pause: %.3f s advanced while the host did not tick for 1.2 s\n", f.sim_time - before);
     CHECK(f.sim_time - before < 0.7, "auto-paused when the host stopped ticking");
+    fpv_drone_delete(d);
+    fpv_global_terminate();
+}
+
+// A game's menu pauses the simulation (fpv_set_paused) and switches quads
+// from it, the drone in the air: the switch must not wait for a step.
+void testPresetSwitchPausedThreaded() {
+    fpv_global_terminate();
+    fpv_global_config cfg;
+    fpv_global_config_defaults(&cfg);
+    cfg.data_dir = g_dataDir.c_str();
+    cfg.flags = FPV_INIT_NO_DEVICE_INPUT | FPV_INIT_NO_CONFIGURATOR;
+    cfg.log = logCb;
+    CHECK(fpv_global_init(&cfg) == FPV_OK, "threaded init: %s", fpv_last_error());
+    loadWorld(makeLevel(Host(cfg.coords), 100, 0));
+    fpv_drone_desc dd;
+    fpv_drone_desc_defaults(&dd);
+    dd.preset = "freestyler-5";
+    fpv_drone *d = nullptr;
+    CHECK(fpv_drone_create(&dd, &d) == FPV_OK, "create: %s", fpv_last_error());
+    fpv_frame f{};
+    f.struct_size = sizeof(f);
+    float ch[8] = {0, 0, -1, 0, -1, -1, -1, -1};
+    auto tick = [&](int frames) {
+        for (int i = 0; i < frames; i++) {
+            fpv_input_set_channels(ch, 8);
+            fpv_drone_tick(d, 0.016f, &f);
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        }
+    };
+    tick(20);
+    ch[4] = 1;
+    tick(20);
+    ch[2] = 0.3f;
+    tick(40);
+    CHECK(f.flags & FPV_DRONE_ARMED, "armed (%s)", f.arming_disable_text);
+    fpv_set_paused(1);
+    tick(5);
+    for (const char *name : {"betafpv-air65-ii", "freestyler-5", "betafpv-air65-ii"}) {
+        auto t0 = std::chrono::steady_clock::now();
+        CHECK(fpv_drone_set_preset(d, name) == FPV_OK, "set preset %s: %s", name, fpv_last_error());
+        double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        CHECK(s < 3.0, "%s while paused took %.2f s", name, s);
+        tick(3);
+    }
+    double before = f.sim_time;
+    fpv_set_paused(0);
+    tick(30);
+    CHECK(f.sim_time - before > 0.2, "runs again after the pause (%.2f s)", f.sim_time - before);
     fpv_drone_delete(d);
     fpv_global_terminate();
 }
@@ -5756,6 +5825,7 @@ int main(int argc, char **argv) {
         {"hints", testHints},
         {"replace_props", testReplaceProps},
         {"camera_fov", testCameraFov},
+        {"camera_uptilt", testCameraUptilt},
         {"osd_style", testOsdStyle},
         {"osd_hd_canvas", testOsdHdCanvas},
         {"osd_style_switches_video", testOsdStyleSwitchesVideo},
@@ -5775,6 +5845,7 @@ int main(int argc, char **argv) {
         {"pinned", testPinned},
         {"terminate_reinit", testTerminateReinit},
         {"threaded", testThreadedMode},
+        {"preset_switch_paused_threaded", testPresetSwitchPausedThreaded},
         {"portals", testPortals},
         {"push", testPush},
         {"cargo", testCargo},
@@ -5805,7 +5876,8 @@ int main(int argc, char **argv) {
         // ran before or in what order a platform lists the diff corpus.
         fpv_global_terminate();
         g_dataDir = (fs::path(dataRoot) / t.name).string();
-        if (std::string(t.name) != "threaded" && std::string(t.name) != "perch_moving_threaded") init(fpv_coords_preset(FPV_COORDS_Y_UP_RIGHT_HANDED, 1));
+        if (std::string(t.name) != "threaded" && std::string(t.name) != "perch_moving_threaded" &&
+            std::string(t.name) != "preset_switch_paused_threaded") init(fpv_coords_preset(FPV_COORDS_Y_UP_RIGHT_HANDED, 1));
         if (fpv_is_initialized()) {
             // a plain 200 m ground in the default convention
             loadWorld(makeLevel(Host(fpv_coords_preset(FPV_COORDS_Y_UP_RIGHT_HANDED, 1)), 100, 0));

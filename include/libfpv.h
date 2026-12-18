@@ -1737,6 +1737,13 @@ FPV_API fpv_result fpv_osd_render_rgba(const fpv_frame *frame, uint8_t *rgba, ui
  * 150 and saves it in settings.json; 0 goes back to the preset's. Any thread. */
 FPV_API float fpv_camera_get_fov(void);
 FPV_API fpv_result fpv_camera_set_fov(float degrees);
+/* The FPV camera's uptilt in degrees above the frame: the player's setting
+ * (the overlay's Camera page) or the quad preset's. The setter takes 0 to 70
+ * and saves it in settings.json; -1 goes back to the preset's. Betaflight's
+ * FPV camera angle (FPV ANGLE MIX) follows it, once the drone is disarmed.
+ * Any thread. */
+FPV_API float fpv_camera_get_uptilt(void);
+FPV_API fpv_result fpv_camera_set_uptilt(float degrees);
 /* The player's OSD look, as picked in the overlay's OSD tab and saved in
  * settings.json (FPV_OSD_STYLE_ANALOG until changed). Hosts pass it to
  * fpv_osd_draw_data. The setter is for a host's own hotkey or menu; it

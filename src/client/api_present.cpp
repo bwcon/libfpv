@@ -245,6 +245,26 @@ FPV_API fpv_result fpv_camera_set_fov(float degrees) {
     return FPV_OK;
 }
 
+FPV_API float fpv_camera_get_uptilt(void) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    return L.settings.cameraUptilt >= 0 ? L.settings.cameraUptilt : currentPreset().camera.uptiltDeg;
+}
+
+FPV_API fpv_result fpv_camera_set_uptilt(float degrees) {
+    Lib &L = lib();
+    std::lock_guard<std::recursive_mutex> lock(L.mutex);
+    if (degrees != -1 && !(degrees >= 0 && degrees <= 70))
+        return setError(FPV_ERROR_INVALID_ARGUMENT, "camera uptilt %.1f outside 0..70", degrees);
+    if (degrees == L.settings.cameraUptilt || (degrees < 0 && L.settings.cameraUptilt < 0)) return FPV_OK;
+    L.settings.cameraUptilt = degrees < 0 ? -1 : degrees;
+    saveSettings();
+    // Betaflight's FPV camera angle follows, as the overlay's slider does;
+    // armed, at the next quad switch or spawn (a save in flight is refused)
+    if (L.initialized && L.server && !(L.droneExists && (L.lastFrame.flags & FPV_DRONE_ARMED))) syncBetaflightCameraAngle();
+    return FPV_OK;
+}
+
 // The frame carries Betaflight's HD canvas (53 x 20), from a host built with
 // these fields (struct_size)
 static bool osdCanvas(const fpv_frame *f) {
