@@ -265,6 +265,9 @@ int main() {
         devices[0].axes[5] = 0.05f;  // the middle position
         im.update(2.0, 0.01f, out, lost);
         CHECK(out[kAux2] == -1.0f || out[kAux2] == 1.0f, "switch: an end, got %.2f", out[kAux2]);
+        const InputStatus now = im.status();
+        CHECK(now.sticks[0] == out[kRoll] && now.sticks[1] == out[kPitch] && now.sticks[2] == out[kThrottle] && now.sticks[3] == out[kYaw],
+              "the status has the sticks, roll first");
         aux2.analog = true;
         im.setMapping(m);
         im.update(2.1, 0.01f, out, lost);

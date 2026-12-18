@@ -1381,6 +1381,9 @@ typedef struct fpv_input_status {
     char device_name[128];
     int needs_setup;        /* a radio is connected but not mapped yet */
     int device_count;
+    float sticks[4];        /* roll, pitch, throttle, yaw now, -1..1, also with
+                               no drone and while paused: for a stick preview.
+                               At rest while a radio is being set up */
 } fpv_input_status;
 
 FPV_API fpv_result fpv_input_get_status(fpv_input_status *status);

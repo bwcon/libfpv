@@ -1545,6 +1545,7 @@ FPV_API fpv_result fpv_input_get_status(fpv_input_status *s) {
     snprintf(out.device_name, sizeof(out.device_name), "%s", st.deviceName.c_str());
     out.needs_setup = st.needsSetup;
     out.device_count = st.deviceCount;
+    std::copy(st.sticks, st.sticks + 4, out.sticks);
     memcpy(s, &out, std::min<size_t>(size ? size : sizeof(out), sizeof(out)));
     return FPV_OK;
 }

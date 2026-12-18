@@ -249,6 +249,7 @@ struct InputStatus {
     bool bombSwitchesMissing = false;
     bool radioDetected = false;  // a mapped or unmapped radio is connected
     int deviceCount = 0;
+    float sticks[4] = {0, 0, -1, 0};  // roll, pitch, throttle, yaw as they fly
     std::string preferredName;   // the device the pilot chose, empty: automatic
     bool preferredMissing = false;  // chosen but not connected: no other radio or gamepad takes over
 };

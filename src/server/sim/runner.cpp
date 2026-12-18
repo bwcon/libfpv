@@ -230,6 +230,10 @@ void Runner::advance() {
         }
     } else {
         m_acc = 0;
+        // paused: nothing flies, but a menu shows the sticks and sets up a radio
+        float ch[kChannelCount];
+        bool radioLost = false;
+        m_input.update(now, (float)std::min(elapsed, 0.05), ch, radioLost);
     }
 }
 

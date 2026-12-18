@@ -579,6 +579,8 @@ void InputManager::update(double wallTime, float dt, float out[kChannelCount], b
     if (!m_wizardActive) updateControls(controlRadio, controlMap, dt);
     std::copy(ch, ch + kChannelCount, out);
     if (!radioLost) std::copy(ch, ch + kChannelCount, m_lastOut);
+    const int order[4] = {kRoll, kPitch, kThrottle, kYaw};
+    for (int i = 0; i < 4; i++) st.sticks[i] = ch[order[i]];
     m_status = st;
 }
 
