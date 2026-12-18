@@ -108,7 +108,7 @@ static void testRadioSetup(const std::string &dir) {
     read();
     CHECK(setup.start(), "start the full setup");
     read();
-    CHECK(s.active && s.step == FPV_RADIO_SETUP_REST && s.sticks[2] == -1, "raw axes before the mapping");
+    CHECK(s.active && s.step == FPV_RADIO_SETUP_REST && s.sticks[0] == -1 && s.sticks[2] == 0, "sticks at rest before the mapping");
     CHECK(setup.next(), "rest");
     read();
     CHECK(s.step == FPV_RADIO_SETUP_THROTTLE && !s.detected && !s.can_skip && !s.hint[0], "throttle step");

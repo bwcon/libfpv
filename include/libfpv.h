@@ -1445,7 +1445,7 @@ typedef struct fpv_radio_setup {
                                    unplugged ("" = nothing) */
     float sticks[4];            /* throttle, yaw, pitch, roll, -1..1 (up and
                                    right positive) once mapped; until then
-                                   the radio's first four axes as they are */
+                                   at rest (throttle -1, the others 0) */
 } fpv_radio_setup;
 
 /* Starts the full setup of the connected radio: the one in use, else the

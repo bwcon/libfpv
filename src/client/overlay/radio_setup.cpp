@@ -198,8 +198,9 @@ void RadioSetup::get(fpv_radio_setup &out) {
             // before the endpoints are known its centre is where it rests: the bottom
             if (channels[i] == kThrottle) b.center = 0.5f * (b.min + b.max);
             out.sticks[i] = applyCalibration(b, m_dev.axes[b.axis]);
-        } else if (i < (int)m_dev.axes.size()) {
-            out.sticks[i] = m_dev.axes[i];
+        } else {
+            // not mapped yet: at rest. The raw axes are in the radio's own channel order (AETR, TAER...), not this one
+            out.sticks[i] = channels[i] == kThrottle ? -1.0f : 0.0f;
         }
     }
 }
